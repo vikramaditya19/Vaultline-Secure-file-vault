@@ -1,4 +1,10 @@
-# Vaultline Frontend — Build & Troubleshooting Log
+# Vaultline Frontend & Client Cryptography — Build & Troubleshooting Log
+
+**Contributor:** Vikramaditya  
+**Roll / Registration Number:** `1024030315`  
+**Primary Focus:** Frontend Core Architecture, React Component Tree, Web Crypto API Envelope Encryption, Client Key Lifecycle, Mock Service Abstraction
+
+---
 
 ## Session Overview
 
