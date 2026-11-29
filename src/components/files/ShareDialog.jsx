@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 import { authService, fileService, sharingService } from '../../services'
 import { checkPin, savePin } from '../../services/keyPins'
+import { revokeAndRekey } from '../../services/revokeAndRekey'
 import { unwrapFileKey, wrapFileKey } from '../../crypto/fileCrypto'
 import { importPublicKey } from '../../crypto/keyManagement'
 import { fingerprintPublicKey } from '../../crypto/fingerprint'
@@ -19,7 +20,7 @@ const PIN_MESSAGES = {
 }
 
 export function ShareDialog({ file, onShared }) {
-  const { user, privateKey } = useAuth()
+  const { user, privateKey, publicKey } = useAuth()
   const toast = useToast()
   const [email, setEmail] = useState('')
   const [error, setError] = useState(null)
@@ -29,6 +30,8 @@ export function ShareDialog({ file, onShared }) {
   const [confirmedChange, setConfirmedChange] = useState(false)
   const [shares, setShares] = useState([])
   const [isLoadingShares, setIsLoadingShares] = useState(true)
+  const [rekeyOnRevoke, setRekeyOnRevoke] = useState(true)
+  const [revoking, setRevoking] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -114,12 +117,28 @@ export function ShareDialog({ file, onShared }) {
   }
 
   async function handleRevoke(recipient) {
+    setRevoking(recipient.userId)
     try {
-      await sharingService.revokeShare({ fileId: file.id, recipientEmail: recipient.email })
+      if (rekeyOnRevoke) {
+        await revokeAndRekey({
+          fileId: file.id,
+          revokeEmail: recipient.email,
+          shares,
+          ownerId: user.id,
+          privateKey,
+          publicKey,
+        })
+        toast.success(`Revoked ${recipient.email} and re-encrypted the file.`)
+      } else {
+        await sharingService.revokeShare({ fileId: file.id, recipientEmail: recipient.email })
+        toast.info(`Revoked access for ${recipient.email}.`)
+      }
       setShares((current) => current.filter((s) => s.userId !== recipient.userId))
-      toast.info(`Revoked access for ${recipient.email}.`)
+      onShared?.()
     } catch (err) {
       toast.error(err.message || 'Could not revoke access.')
+    } finally {
+      setRevoking(null)
     }
   }
 
@@ -174,16 +193,28 @@ export function ShareDialog({ file, onShared }) {
         {shares.map((recipient) => (
           <div key={recipient.userId} className="share-dialog__row">
             <span>{recipient.email}</span>
-            <button type="button" className="share-dialog__revoke" onClick={() => handleRevoke(recipient)}>
-              Revoke
+            <button
+              type="button"
+              className="share-dialog__revoke"
+              onClick={() => handleRevoke(recipient)}
+              disabled={revoking !== null}
+            >
+              {revoking === recipient.userId ? 'Revoking…' : 'Revoke'}
             </button>
           </div>
         ))}
       </div>
 
+      {shares.length > 0 && (
+        <label className="share-dialog__confirm share-dialog__rekey">
+          <input type="checkbox" checked={rekeyOnRevoke} onChange={(e) => setRekeyOnRevoke(e.target.checked)} />
+          Re-encrypt with a new key when revoking
+        </label>
+      )}
+
       <p className="share-dialog__note">
-        Revoking access prevents future downloads. If the recipient already downloaded and cached the file locally,
-        this alone does not delete that copy.
+        Revoking stops future downloads. Re-encrypting also makes any copy of the old file key useless. Neither can
+        remove a file the recipient has already saved.
       </p>
     </div>
   )

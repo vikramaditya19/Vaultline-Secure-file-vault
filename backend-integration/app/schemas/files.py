@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 
 class FileUploadResponse(BaseModel):
@@ -26,6 +26,13 @@ class FileListResponse(BaseModel):
 
 class FileDetailResponse(FileListItem):
     sharedWithCount: int
+
+
+class RotatedEnvelope(BaseModel):
+    """The new file key wrapped for one remaining recipient."""
+
+    email: EmailStr
+    wrappedKey: str = Field(..., min_length=100, max_length=2048)
 
 
 class FileDeleteResponse(BaseModel):

@@ -6,12 +6,13 @@ import aiofiles
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from fastapi import File as FastAPIFile
 from fastapi.responses import StreamingResponse
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.activity import record
 from app.database import get_db
-from app.models import File, Share, generate_uuid
+from app.models import File, Share, User, generate_uuid, utc_now
 from app.routers.access import owned_file, readable_file
 from app.schemas.auth import TokenData
 from app.schemas.files import (
@@ -20,11 +21,13 @@ from app.schemas.files import (
     FileListItem,
     FileListResponse,
     FileUploadResponse,
+    RotatedEnvelope,
 )
 from app.storage import CHUNK_SIZE, remove_quietly, save_upload
 from app.utils.jwt_utils import get_current_user
 
 router = APIRouter(prefix="/files", tags=["files"])
+envelope_list = TypeAdapter(list[RotatedEnvelope])
 
 
 def list_item(file: File, user_id: str, wrapped_key: str) -> dict:
@@ -125,6 +128,63 @@ async def download_file(
             "Content-Disposition": f'attachment; filename="{file.id}.enc"',
         },
     )
+
+
+@router.post("/{file_id}/rotate", response_model=FileDetailResponse)
+async def rotate_file_key(
+    file_id: str,
+    ciphertext: UploadFile = FastAPIFile(...),
+    encryptedMetadata: str = Form(...),
+    wrappedKey: str = Form(...),
+    recipients: str = Form(..., description="JSON list of {email, wrappedKey}"),
+    revokeEmail: str | None = Form(None),
+    current_user: TokenData = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Replace a file's ciphertext and every envelope, optionally revoking one person.
+
+    The request must cover exactly the people who keep access. Otherwise someone
+    would be left holding an envelope for a key that no longer opens the file.
+    """
+    file = owned_file(db, file_id, current_user.user_id, "change the file key")
+    try:
+        envelopes = envelope_list.validate_json(recipients)
+    except ValidationError:
+        raise HTTPException(status_code=422, detail="Invalid recipient list.")
+    new_keys = {envelope.email.strip().lower(): envelope.wrappedKey for envelope in envelopes}
+
+    rows = db.query(Share, User.email).join(User, User.id == Share.recipient_id).filter(Share.file_id == file_id)
+    shares = {email: share for share, email in rows.all()}
+    revoked = None
+    if revokeEmail:
+        revokeEmail = revokeEmail.strip().lower()
+        revoked = shares.pop(revokeEmail, None)
+        if not revoked:
+            raise HTTPException(status_code=404, detail=f"File is not shared with {revokeEmail}")
+    if len(new_keys) != len(envelopes) or set(new_keys) != set(shares):
+        raise HTTPException(status_code=409, detail="The share list changed. Reload and try again.")
+
+    new_path = await save_upload(ciphertext)
+    old_path = file.ciphertext_path
+    try:
+        file.ciphertext_path = str(new_path)
+        file.encrypted_metadata = encryptedMetadata
+        file.wrapped_key = wrappedKey
+        file.updated_at = utc_now()
+        for email, share in shares.items():
+            share.wrapped_key_for_recipient = new_keys[email]
+        audience = {file.owner_id, *(share.recipient_id for share in shares.values())}
+        if revoked:
+            record(db, "file.revoked", current_user.email, {file.owner_id, revoked.recipient_id}, file.id, revokeEmail)
+            db.delete(revoked)
+        record(db, "file.key_rotated", current_user.email, audience, file.id)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        remove_quietly(new_path)
+        raise
+    remove_quietly(old_path)
+    return {**list_item(file, current_user.user_id, file.wrapped_key), "sharedWithCount": len(shares)}
 
 
 @router.delete("/{file_id}", response_model=FileDeleteResponse)

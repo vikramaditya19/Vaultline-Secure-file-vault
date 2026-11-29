@@ -84,3 +84,7 @@
   font-size: 13px;
   color: var(--text-primary);
 }
+
+.share-dialog__rekey {
+  margin-top: var(--space-4);
+}

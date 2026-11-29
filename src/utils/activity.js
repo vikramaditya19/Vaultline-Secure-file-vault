@@ -3,7 +3,7 @@
 const SENTENCES = {
   'account.created': ({ actor }) => `${actor} created this account`,
   'account.signed_in': ({ actor }) => `${actor} signed in`,
-  'account.sign_in_failed': ({ target }) => `A sign-in attempt for ${target} failed`,
+  'account.sign_in_failed': () => 'Someone failed to sign in to this account',
   'account.password_changed': ({ actor }) => `${actor} changed the password`,
   'file.uploaded': ({ actor, file }) => `${actor} uploaded ${file}`,
   'file.downloaded': ({ actor, file }) => `${actor} downloaded ${file}`,

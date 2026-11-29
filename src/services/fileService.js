@@ -14,6 +14,17 @@ export const fileService = {
       headers: { 'Content-Type': undefined },
     })).data
   },
+  async rotate({ fileId, ciphertext, encryptedMetadataB64, wrappedKeyB64, recipients, revokeEmail }) {
+    const form = new FormData()
+    form.append('ciphertext', new Blob([ciphertext]), 'vaultline.enc')
+    form.append('encryptedMetadata', encryptedMetadataB64)
+    form.append('wrappedKey', wrappedKeyB64)
+    form.append('recipients', JSON.stringify(recipients))
+    if (revokeEmail) form.append('revokeEmail', revokeEmail)
+    return (await apiClient.post(ENDPOINTS.files.rotate(fileId), form, {
+      headers: { 'Content-Type': undefined },
+    })).data
+  },
   async list() {
     return (await apiClient.get(ENDPOINTS.files.list)).data.files
   },

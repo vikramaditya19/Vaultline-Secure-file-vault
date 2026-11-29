@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 from pathlib import Path
@@ -284,3 +285,63 @@ def test_failed_sign_in_shows_up_for_the_account_owner():
         owner = sign_up(client, "owner@example.com")
         client.post("/api/auth/login", json={"email": "owner@example.com", "authProofB64": "d3JvbmctcHJvb2Yt" * 8})
         assert actions(client, owner)[0] == "account.sign_in_failed"
+
+
+def rotate(client, headers, file_id, keep, revoke=None, content=b"re-encrypted bytes"):
+    data = {
+        "encryptedMetadata": "bmV3LW1ldGFkYXRh",
+        "wrappedKey": "bmV3LW93bmVyLWtleQ==",
+        "recipients": json.dumps([{"email": email, "wrappedKey": "bmV3LXdyYXBwZWQ=" * 8} for email in keep]),
+    }
+    if revoke:
+        data["revokeEmail"] = revoke
+    return client.post(
+        f"/api/files/{file_id}/rotate",
+        headers=headers,
+        files={"ciphertext": ("vaultline.enc", content, "application/octet-stream")},
+        data=data,
+    )
+
+
+def test_rotation_revokes_one_recipient_and_rekeys_the_rest():
+    with TestClient(app) as client:
+        owner = sign_up(client, "owner@example.com")
+        kept = sign_up(client, "kept@example.com")
+        removed = sign_up(client, "removed@example.com")
+        file_id = upload(client, owner)
+        share_with(client, owner, file_id, "kept@example.com")
+        share_with(client, owner, file_id, "removed@example.com")
+        stored = set(settings.UPLOAD_DIR.iterdir())
+
+        response = rotate(client, owner, file_id, keep=["kept@example.com"], revoke="Removed@Example.com")
+        assert response.status_code == 200
+        assert response.json()["sharedWithCount"] == 1
+
+        assert client.get(f"/api/files/{file_id}/download", headers=removed).status_code == 404
+        download = client.get(f"/api/files/{file_id}/download", headers=kept)
+        assert download.content == b"re-encrypted bytes"
+        assert download.headers["x-wrapped-key"] == "bmV3LXdyYXBwZWQ=" * 8
+        assert download.headers["x-encrypted-metadata"] == "bmV3LW1ldGFkYXRh"
+        # The old ciphertext is gone: one file out, one file in.
+        after = set(settings.UPLOAD_DIR.iterdir())
+        assert len(after) == len(stored) and after != stored
+        assert "file.key_rotated" in actions(client, kept)
+        assert "file.key_rotated" not in actions(client, removed)
+
+
+def test_rotation_must_cover_every_remaining_recipient():
+    with TestClient(app) as client:
+        owner = sign_up(client, "owner@example.com")
+        friend = sign_up(client, "friend@example.com")
+        file_id = upload(client, owner)
+        share_with(client, owner, file_id, "friend@example.com")
+        stored = set(settings.UPLOAD_DIR.iterdir())
+
+        assert rotate(client, owner, file_id, keep=[]).status_code == 409
+        assert rotate(client, owner, file_id, keep=["friend@example.com", "owner@example.com"]).status_code == 409
+        assert rotate(client, owner, file_id, keep=["friend@example.com"] * 2).status_code == 409
+        assert rotate(client, owner, file_id, keep=[], revoke="nobody@example.com").status_code == 404
+        assert rotate(client, friend, file_id, keep=["friend@example.com"]).status_code == 403
+
+        assert set(settings.UPLOAD_DIR.iterdir()) == stored
+        assert client.get(f"/api/files/{file_id}/download", headers=friend).content == b"encrypted bytes"

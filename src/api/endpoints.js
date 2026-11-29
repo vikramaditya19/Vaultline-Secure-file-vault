@@ -18,6 +18,7 @@ export const ENDPOINTS = {
     detail: (fileId) => `/files/${fileId}`,
     download: (fileId) => `/files/${fileId}/download`,
     delete: (fileId) => `/files/${fileId}`,
+    rotate: (fileId) => `/files/${fileId}/rotate`,
   },
   activity: {
     list: '/activity',
