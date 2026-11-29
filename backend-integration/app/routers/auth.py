@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.activity import record
 from app.database import get_db
 from app.models import User
 from app.rate_limit import enforce_auth_limit
@@ -56,6 +57,8 @@ def register_user(body: RegisterRequest, request: Request, db: Session = Depends
         wrapped_private_key=body.wrappedPrivateKeyB64,
     )
     db.add(user)
+    db.flush()  # assigns the ID the log entry needs
+    record(db, "account.created", user.email, {user.id})
     db.commit()
     return session_response(user)
 
@@ -74,7 +77,12 @@ def login_user(body: LoginRequest, request: Request, db: Session = Depends(get_d
     enforce_auth_limit(request, "login", body.email)
     user = find_user(db, body.email)
     if not user or not verify_auth_proof(body.authProofB64, user.hashed_auth_proof):
+        if user:
+            record(db, "account.sign_in_failed", "unknown", {user.id}, target_email=user.email)
+            db.commit()
         raise HTTPException(status_code=401, detail="Incorrect email or password.")
+    record(db, "account.signed_in", user.email, {user.id})
+    db.commit()
     return session_response(user)
 
 
@@ -93,6 +101,7 @@ def change_password(
     user.hashed_auth_proof = hash_auth_proof(body.newAuthProofB64)
     user.salt = body.newSaltB64
     user.wrapped_private_key = body.newWrappedPrivateKeyB64
+    record(db, "account.password_changed", user.email, {user.id})
     db.commit()
     # Every older token is now rejected, so hand back a new one.
     return session_response(user)

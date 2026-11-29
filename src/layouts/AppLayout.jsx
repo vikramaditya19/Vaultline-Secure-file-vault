@@ -8,6 +8,7 @@ const TITLES = {
   '/dashboard': 'Dashboard',
   '/files': 'Files',
   '/shared': 'Shared with me',
+  '/activity': 'Activity',
   '/settings': 'Settings',
 }
 

@@ -9,8 +9,9 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.activity import record
 from app.database import get_db
-from app.models import File, Share
+from app.models import File, Share, generate_uuid
 from app.routers.access import owned_file, readable_file
 from app.schemas.auth import TokenData
 from app.schemas.files import (
@@ -49,6 +50,7 @@ async def upload_file(
 ):
     path = await save_upload(ciphertext)
     new_file = File(
+        id=generate_uuid(),
         owner_id=current_user.user_id,
         encrypted_metadata=encryptedMetadata,
         wrapped_key=wrappedKey,
@@ -57,6 +59,7 @@ async def upload_file(
     )
     try:
         db.add(new_file)
+        record(db, "file.uploaded", current_user.email, {current_user.user_id}, new_file.id)
         db.commit()
     except SQLAlchemyError:
         remove_quietly(path)
@@ -104,6 +107,8 @@ async def download_file(
     path = file.ciphertext_path
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="File content not found on disk.")
+    record(db, "file.downloaded", current_user.email, {file.owner_id, current_user.user_id}, file.id)
+    db.commit()
 
     async def stream():
         async with aiofiles.open(path, "rb") as handle:
@@ -130,6 +135,8 @@ def delete_file(
 ):
     file = owned_file(db, file_id, current_user.user_id, "delete this file")
     path = file.ciphertext_path
+    audience = {file.owner_id, *(share.recipient_id for share in file.shares)}
+    record(db, "file.deleted", current_user.email, audience, file.id)
     db.delete(file)  # cascades to shares
     db.commit()
     remove_quietly(path)

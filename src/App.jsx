@@ -14,6 +14,7 @@ import { FilesPage } from './pages/FilesPage'
 import { FileDetailsPage } from './pages/FileDetailsPage'
 import { SharedPage } from './pages/SharedPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ActivityPage } from './pages/ActivityPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProductDemoPage } from './pages/ProductDemoPage'
 
@@ -37,6 +38,7 @@ export default function App() {
                 <Route path="/files" element={<FilesPage />} />
                 <Route path="/files/:fileId" element={<FileDetailsPage />} />
                 <Route path="/shared" element={<SharedPage />} />
+                <Route path="/activity" element={<ActivityPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
 

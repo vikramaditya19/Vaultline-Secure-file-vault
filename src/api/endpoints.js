@@ -19,6 +19,9 @@ export const ENDPOINTS = {
     download: (fileId) => `/files/${fileId}/download`,
     delete: (fileId) => `/files/${fileId}`,
   },
+  activity: {
+    list: '/activity',
+  },
   sharing: {
     shareFile: '/sharing/share',
     listShares: (fileId) => `/sharing/file/${fileId}`,

@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
 from app.database import database_is_up, init_db
-from app.routers import auth, files, sharing
+from app.routers import activity, auth, files, sharing
 
 
 @asynccontextmanager
@@ -50,6 +50,7 @@ async def add_process_time_header(request: Request, call_next):
 app.include_router(auth.router, prefix="/api")
 app.include_router(files.router, prefix="/api")
 app.include_router(sharing.router, prefix="/api")
+app.include_router(activity.router, prefix="/api")
 
 
 @app.get("/")

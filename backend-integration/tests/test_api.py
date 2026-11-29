@@ -230,3 +230,57 @@ def test_password_change_replaces_the_credential_and_ends_old_sessions():
         assert client.post("/api/auth/login", json=old_login).status_code == 401
         new_login = client.post("/api/auth/login", json={"email": email, "authProofB64": change["newAuthProofB64"]})
         assert new_login.json()["wrappedPrivateKeyB64"] == change["newWrappedPrivateKeyB64"]
+
+
+def upload(client, headers, content=b"encrypted bytes", wrapped_key="b3duZXIta2V5"):
+    response = client.post(
+        "/api/files/upload",
+        headers=headers,
+        files={"ciphertext": ("vaultline.enc", content, "application/octet-stream")},
+        data={"encryptedMetadata": "ZW5jcnlwdGVkLW1ldGFkYXRh", "wrappedKey": wrapped_key, "sizeBytes": str(len(content))},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def sign_up(client, email):
+    session = client.post("/api/auth/register", json=register_payload(email)).json()
+    return {"Authorization": f"Bearer {session['token']}"}
+
+
+def share_with(client, headers, file_id, email):
+    response = client.post("/api/sharing/share", headers=headers, json={
+        "fileId": file_id, "recipientEmail": email, "wrappedKeyForRecipient": "d3JhcHBlZC1rZXk=" * 8,
+    })
+    assert response.status_code == 201
+
+
+def actions(client, headers):
+    return [event["action"] for event in client.get("/api/activity", headers=headers).json()["events"]]
+
+
+def test_activity_feed_records_file_events_for_the_people_involved():
+    with TestClient(app) as client:
+        owner = sign_up(client, "owner@example.com")
+        friend = sign_up(client, "friend@example.com")
+        stranger = sign_up(client, "stranger@example.com")
+        file_id = upload(client, owner)
+        share_with(client, owner, file_id, "friend@example.com")
+        assert client.get(f"/api/files/{file_id}/download", headers=friend).status_code == 200
+        assert client.delete(f"/api/files/{file_id}", headers=owner).status_code == 200
+
+        assert actions(client, owner) == [
+            "file.deleted", "file.downloaded", "file.shared", "file.uploaded", "account.created",
+        ]
+        assert actions(client, friend) == ["file.deleted", "file.downloaded", "file.shared", "account.created"]
+        assert actions(client, stranger) == ["account.created"]
+        assert client.get("/api/activity").status_code in (401, 403)
+        newest = client.get("/api/activity?limit=1", headers=owner).json()["events"]
+        assert len(newest) == 1 and newest[0]["fileId"] == file_id
+
+
+def test_failed_sign_in_shows_up_for_the_account_owner():
+    with TestClient(app) as client:
+        owner = sign_up(client, "owner@example.com")
+        client.post("/api/auth/login", json={"email": "owner@example.com", "authProofB64": "d3JvbmctcHJvb2Yt" * 8})
+        assert actions(client, owner)[0] == "account.sign_in_failed"

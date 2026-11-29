@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.activity import record
 from app.database import get_db
 from app.models import File, Share, User
 from app.routers.access import owned_file
@@ -47,6 +48,7 @@ def share_file(
         wrapped_key_for_recipient=body.wrappedKeyForRecipient,
     )
     db.add(share)
+    record(db, "file.shared", current_user.email, {current_user.user_id, recipient.id}, body.fileId, recipient.email)
     db.commit()
     return ShareFileResponse(
         message=f"File shared successfully with {recipient.email}",
@@ -89,6 +91,7 @@ def revoke_share(
     if not share:
         raise HTTPException(status_code=404, detail=f"File is not shared with {recipient.email}")
     db.delete(share)
+    record(db, "file.revoked", current_user.email, {current_user.user_id, recipient.id}, body.fileId, recipient.email)
     db.commit()
     return RevokeShareResponse(message=f"Access revoked for {recipient.email}")
 

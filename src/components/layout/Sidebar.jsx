@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/files', label: 'Files' },
   { to: '/shared', label: 'Shared with me' },
+  { to: '/activity', label: 'Activity' },
   { to: '/settings', label: 'Settings' },
   { to: '/demo', label: 'Interactive Demo ↗' },
 ]

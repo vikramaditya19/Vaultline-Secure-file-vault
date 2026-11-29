@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -52,6 +52,7 @@ class User(Base):
 
     owned_files = relationship("File", back_populates="owner", cascade="all, delete-orphan")
     shared_files = relationship("Share", back_populates="recipient", cascade="all, delete-orphan")
+    activity = relationship("ActivityEvent", cascade="all, delete-orphan")
 
 
 class File(Base):
@@ -86,3 +87,18 @@ class Share(Base):
 
     file = relationship("File", back_populates="shares")
     recipient = relationship("User", back_populates="shared_files")
+
+
+class ActivityEvent(Base):
+    """One entry in a user's activity feed."""
+
+    __tablename__ = "activity_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_email = Column(String(255), nullable=False)
+    action = Column(String(40), nullable=False)
+    # Not a foreign key: the history of a file outlives the file.
+    file_id = Column(String, nullable=True)
+    target_email = Column(String(255), nullable=True)
+    created_at = Column(UTCDateTime, default=utc_now, nullable=False)
