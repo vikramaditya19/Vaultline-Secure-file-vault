@@ -45,7 +45,7 @@ RESULT:
 
 > [!TIP]
 > **Solution:**
-> 1. Updated `backend-integration/app/schemas/auth.py` (`UserCreate` schema) to require `saltB64`.
+> 1. Updated `backend-integration/app/schemas/auth.py` (`RegisterRequest` schema) to require `saltB64`.
 > 2. Updated `backend-integration/app/routers/auth.py` (`/register`) to store the exact `saltB64` sent by the client.
 > 3. Standardized email normalization (`email.strip().lower()`) across registration, login, and salt lookup.
 > 4. Verified with automated regression test: `backend-integration/tests/test_api.py::test_registration_salt_survives_and_login_returns_real_jwt`.
@@ -102,7 +102,7 @@ RESULT:
 >    - `/api/auth/register`, `/api/auth/fetch-salt`, `/api/auth/login`, `/api/auth/me`, `/api/auth/lookup-public-key`
 >    - `/api/files/upload`, `/api/files`, `/api/files/{id}/download`, `/api/files/{id}`
 >    - `/api/sharing/share`, `/api/sharing/file/{id}`, `/api/sharing/revoke`, `/api/sharing/shared-with-me`
-> 2. Configured Vite reverse proxy in `vite.config.js` to proxy `/api` traffic cleanly to `http://127.0.0.1:8000`.
+> 2. Configured Vite reverse proxy in `vite.config.js` to proxy `/api` traffic to `http://localhost:8000`.
 > 3. Configured FastAPI `CORSMiddleware` in `backend-integration/app/main.py` with explicit allow-origin policies.
 
 ---
@@ -159,10 +159,10 @@ RESULT:
 
 ## Stack & Environment Versions
 
-- **Frontend:** React 18.3.1, Vite 8.2.2, Vitest 5.0.0, ESLint 9.39.2, Axios 1.7.9
-- **Cryptography:** Native Web Crypto API (`window.crypto.subtle`), AES-256-GCM, RSA-OAEP 3072-bit (SHA-256), PBKDF2-SHA-256 (600k iter), HKDF (RFC 5869), Argon2id (`argon2-cffi`)
-- **Backend:** Python 3.12 / 3.14, FastAPI 0.115.6, Uvicorn 0.34.0, SQLAlchemy 2.0.36, Pydantic 2.10.4, python-jose 3.3.0
-- **Storage & Database:** SQLite 3 (zero-config default), PostgreSQL (via psycopg 3.2.3)
+- **Frontend:** React 18.3.1, Vite 8.2.2, Vitest 5.0.0, ESLint 10, Axios 1.7.9
+- **Cryptography:** Native Web Crypto API (`window.crypto.subtle`), AES-256-GCM, RSA-OAEP 3072-bit (SHA-256), PBKDF2-SHA-256 (600k iter), HKDF (RFC 5869), Argon2id (through `passlib`)
+- **Backend:** Python 3.12 / 3.14, FastAPI 0.141.1, Uvicorn 0.52.4, SQLAlchemy 2.0.52, Pydantic 2.13.5, python-jose 3.5.0
+- **Storage & Database:** SQLite 3 (zero-config default), PostgreSQL (via psycopg 3.3.5)
 
 ---
 

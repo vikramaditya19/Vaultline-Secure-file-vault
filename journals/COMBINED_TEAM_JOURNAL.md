@@ -1,58 +1,14 @@
 # Vaultline Combined Team Engineering Journal
 
-```text
-  ██╗   ██╗ █████╗ ██╗   ██╗██╗  ████████╗██╗     ██╗███╗   ██╗███████╗
-  ██║   ██║██╔══██╗██║   ██║██║  ╚══██╔══╝██║     ██║████╗  ██║██╔════╝
-  ██║   ██║███████║██║   ██║██║     ██║   ██║     ██║██╔██╗ ██║█████╗  
-  ╚██╗ ██╔╝██╔══██║██║   ██║██║     ██║   ██║     ██║██║╚██╗██║██╔══╝  
-   ╚████╔╝ ██║  ██║╚██████╔╝███████╗██║   ███████╗██║██║ ╚████║███████╗
-    ╚═══╝  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝   ╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
-           COLLABORATIVE ENGINEERING LOG & INCIDENT RETROSPECTIVE
-```
+Weeks 1 to 7 below record the mid-semester build as it stood then. Later changes are listed in the [changelog](../CHANGELOG.md), and the current design is in [Architecture](../docs/ARCHITECTURE.md).
 
 ## Team & Contribution Matrix
 
 | Contributor | Registration / Roll No. | Primary Focus & System Modules | Individual Journals |
 |---|---|---|---|
 | **Vikramaditya** | `1024030315` | Frontend core, React component tree, Web Crypto envelope encryption primitives, mock service abstraction | [week1-2.md](1024030315-Vikramaditya/week1-2.md), [week3-4.md](1024030315-Vikramaditya/week3-4.md), [post-mortems](1024030315-Vikramaditya/INCIDENT_POSTMORTEMS.md) |
-| **Sukhansh Mittal** | `1024030318` | Backend foundation, FastAPI routing, SQLAlchemy models, Python 3.14 dependency triage, DB initialization scripts | [week1-2.md](1024030318-sukhanshmittal/week1-2.md) |
+| **Sukhansh Mittal** | `1024030318` | Backend foundation, FastAPI routing, SQLAlchemy models, Python 3.14 dependency triage, DB initialization scripts | [week1-2.md](1024030318-sukhanshmittal/week1-2.md), [week3-4.md](1024030318-sukhanshmittal/week3-4.md) |
 | **Ishjaap Singh** | `1024030327` | Full-stack integration, Auth defect diagnosis & repair, persistent JWT/Argon2 pipeline, Apple-inspired editorial UI redesign, in-website `/demo`, automated test suites & release documentation | [week1-2.md](1024030327-Ishjaap-Singh/week1-2.md) |
-
----
-
-## Executive System Architecture
-
-```text
-┌─────────────────────────────────────────────────────────────────────────────────────────────┐
-│                              TRUSTED BOUNDARY: CLIENT BROWSER                               │
-│                                                                                             │
-│   ┌───────────────────────────┐      ┌───────────────────────────┐      ┌────────────────┐  │
-│   │    User Authentication    │      │    Envelope Encryption    │      │  Web UI / Demo │  │
-│   │  Password + Random Salt   │      │   AES-256-GCM (DEK)       │      │   React 18.3   │  │
-│   │           │               │      │   Content IV / Meta IV    │      │  Editorial UX  │  │
-│   │      PBKDF2-SHA256        │      │   RSA-OAEP Key Wrapping   │      │  5-Step Walk-  │  │
-│   │           │ (600k iter)   │      │   No Plaintext Leakage    │      │    through     │  │
-│   │         HKDF              │      └─────────────┬─────────────┘      └────────────────┘  │
-│   │     ┌─────┴─────┐         │                    │                                        │
-│   │     ▼           ▼         │                    ▼                                        │
-│   │ authProof   wrapKey       │             Encrypted Payload                               │
-│   │ (Base64)    (In-Memory)   │             (Ciphertext + Form)                             │
-│   └─────┬─────────────────────┘                    │                                        │
-└─────────┼──────────────────────────────────────────┼────────────────────────────────────────┘
-          │ POST /api/auth/register, /login          │ POST /api/files/upload, /sharing
-          ▼                                          ▼
-┌─────────────────────────────────────────────────────────────────────────────────────────────┐
-│                            UNTRUSTED BOUNDARY: FASTAPI BACKEND                              │
-│                                                                                             │
-│   ┌───────────────────────────┐      ┌───────────────────────────┐      ┌────────────────┐  │
-│   │    Security & Identity    │      │      Storage Engine       │      │ Database Layer │  │
-│   │  Argon2id Proof Hashing   │      │  Opaque Ciphertext Writes │      │   SQLAlchemy   │  │
-│   │  JWT Access Tokens (HS256)│      │  Zero Knowledge of DEK    │      │ SQLite/Postgres│  │
-│   │  CORS & Rate Guardrails   │      │  Upload Size Enforcement  │      │ Users/Files/   │  │
-│   │  Negative Access Controls │      │  Streamed Octet Downloads │      │ Shares Tables  │  │
-│   └───────────────────────────┘      └───────────────────────────┘      └────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────────────────────────┘
-```
 
 ---
 
@@ -111,7 +67,7 @@
   RESULT: Proof verification fails, and user CANNOT decrypt their private key!
   ```
 - **Technical Fixes:**
-  - Updated `User` model and `UserCreate` schema to require and store `saltB64` as provided by the client.
+  - Updated `User` model and `RegisterRequest` schema to require and store `saltB64` as provided by the client.
   - Normalized email addresses across registration, login, and salt lookup (`email.strip().lower()`).
   - Implemented persistent database authentication in `backend-integration/app/routers/auth.py`, replacing the temporary dictionary.
   - Hashed client authentication proofs using Argon2id (`hasher.hash(payload.authProofB64)`).
@@ -212,11 +168,15 @@
 
 ## Technical Debt & Future Engineering Roadmap
 
-1. **Streaming & Chunked AEAD:** Current implementation buffers files in memory; future iterations will adopt chunked AES-GCM framing (e.g., 64 KB chunks with incremental counters) to support multi-gigabyte uploads without memory spikes.
-2. **Hard Revocation via Key Rotation:** Currently, revocation deletes future server access grants. True cryptographic forward secrecy will re-encrypt the file with a fresh DEK for remaining authorized recipients.
-3. **Session Revocation & Refresh Tokens:** Add Redis-backed JWT revocation lists and refresh token rotation.
-4. **Public Key Infrastructure / Key Transparency:** Add signed public key logs to prevent server-side man-in-the-middle key substitution attacks.
-5. **Cloud Object Storage Adapter:** Replace local disk directory with an S3/MinIO compatible storage driver.
+Status at the end-semester release:
+
+| Item | Status |
+|---|---|
+| Chunked encryption for large files, to avoid holding them in memory | Open |
+| Re-encrypting a file under a new key on revocation | Done |
+| Ending sessions on the server | Partly done: a password change retires old tokens. Revoking on sign-out and refresh tokens are open |
+| Protection against public key substitution | Partly done: key fingerprints and pinning. A signed key log is open |
+| Object storage in place of the local upload folder | Open |
 
 ---
 

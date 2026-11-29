@@ -22,14 +22,10 @@
 - When uploading encrypted file blobs along with JSON metadata (wrapped DEK, IV, encrypted filename), the backend returned HTTP 422 Unprocessable Entity or HTTP 400 Bad Request stating the multipart body was malformed.
 
 **Root cause:**
-- In an early implementation of `fileService.js`, the request explicitly declared:
-  ```javascript
-  headers: { 'Content-Type': 'multipart/form-data' }
-  ```
-- Explicitly setting this header stripped the browser-generated multipart boundary string (`boundary=----WebKitFormBoundary...`), preventing the server from parsing form fields and binary chunks.
+- The shared Axios client set `Content-Type: application/json` for every request, so a `FormData` upload was not sent as multipart with its boundary.
 
 > [!TIP]
-> **Solution:** Removed explicit `Content-Type` overrides on multipart requests, allowing the browser and Axios to automatically append the correct dynamic boundary delimiter. See `src/services/fileService.js`.
+> **Solution:** Removed the global header and cleared it for the upload (`headers: { 'Content-Type': undefined }`), so the browser adds the multipart header and boundary. See `src/services/fileService.js`.
 
 ---
 
@@ -42,7 +38,7 @@
 - JavaScript engines impose strict argument count limits (typically 65,536 arguments) when using `.apply()` or spread syntax `...uint8Array`.
 
 > [!TIP]
-> **Solution:** Implemented chunked binary conversion processing 8,192 bytes per iteration, or utilizing direct binary `Blob` transfers instead of unnecessary Base64 serialization for raw file payloads.
+> **Solution:** Implemented chunked binary conversion processing 32,768 bytes per iteration, or utilizing direct binary `Blob` transfers instead of unnecessary Base64 serialization for raw file payloads.
 
 ---
 
@@ -55,7 +51,7 @@
 - Exposing unwrapped CryptoKey instances in global state or unprotected refs increases the threat surface for client-side side-channel inspection.
 
 > [!TIP]
-> **Solution:** Confined the unwrapped private key exclusively to `AuthContext` closure state. When the user logs out, the state is explicitly set to `null`, triggering immediate garbage collection of the underlying key references.
+> **Solution:** Confined the unwrapped private key exclusively to `AuthContext` closure state. When the user logs out, the state is set to `null`, so the page drops its references to the key.
 
 ---
 
@@ -66,10 +62,10 @@
 
 **Root cause:**
 - Ensuring the frontend strictly follows the envelope encryption protocol:
-  1. Fetch recipient's public key from `/api/auth/users`.
+  1. Fetch recipient's public key from `/api/auth/lookup-public-key`.
   2. Unwrap original file DEK using current user's private key.
   3. Wrap the DEK with recipient's public key using RSA-OAEP.
   4. Submit new wrapped DEK to `/api/sharing/share`.
 
 > [!TIP]
-> **Solution:** Validated the client-side sharing flow with end-to-end integration tests. The file ciphertext is never downloaded or re-encrypted during sharing operations.
+> **Solution:** Sharing wraps the existing file key for the recipient, so the file is never re-encrypted or uploaded again. At mid-semester the browser still downloaded it to read the key; the end-semester release removed that download.

@@ -47,8 +47,8 @@ Failure of privilege separation: allowing a single master secret to perform dual
 Introduced **HKDF Subkey Separation**:
 1. Derive a 256-bit Master Derived Key (MDK) via PBKDF2 (600,000 iterations).
 2. Apply RFC 5869 HKDF-Expand with distinct context strings:
-   - `authProof = HKDF-Expand(MDK, "vaultline-auth-proof-v1", 32)`
-   - `wrapKey = HKDF-Expand(MDK, "vaultline-private-key-wrap-v1", 32)`
+   - `authProof = HKDF-Expand(MDK, "vaultline-auth-v1", 32)`
+   - `wrapKey = HKDF-Expand(MDK, "vaultline-wrap-v1", 32)`
 3. `authProof` is transmitted over TLS to the backend, where it is hashed with Argon2id.
 4. `wrapKey` is imported as a non-extractable CryptoKey and strictly retained in client memory.
 5. Even if an attacker gains full access to the backend database, they obtain only the salted Argon2id hash of `authProof`, from which `wrapKey` cannot be derived.
@@ -64,21 +64,19 @@ When submitting encrypted binary blobs along with metadata fields via `fileServi
 - File upload pipeline completely broken during initial integration testing.
 
 ### Root Cause
-An explicit request header was configured:
+The shared Axios client declared a global default header:
 ```javascript
-headers: { 'Content-Type': 'multipart/form-data' }
+headers: { 'Content-Type': 'application/json' }
 ```
-When Axios or standard fetch is instructed to set `'Content-Type': 'multipart/form-data'` explicitly, it overrides the browser's native multipart form handler. The browser-generated boundary delimiter (e.g. `boundary=----WebKitFormBoundaryX7Y8Z9`) is omitted, resulting in an unparseable payload at the server.
+A `FormData` upload therefore went out without the multipart content type and boundary the server needs.
 
 ### Remediation
-Removed manual `Content-Type` header declarations for FormData submissions, allowing the browser's HTTP client to inject the required boundary automatically:
+Removed the global header and cleared it on the upload request, so the browser sets it:
 ```javascript
-// Correct implementation in fileService.js:
-const formData = new FormData();
-formData.append('file', ciphertextBlob);
-formData.append('encryptedMetadata', encryptedMetadataB64);
-// Do NOT set Content-Type header manually
-await apiClient.post(ENDPOINTS.FILES.UPLOAD, formData);
+// In fileService.js:
+await apiClient.post(ENDPOINTS.FILES.UPLOAD, formData, {
+  headers: { 'Content-Type': undefined },
+});
 ```
 
 ---
@@ -99,15 +97,14 @@ const binaryString = String.fromCharCode.apply(null, uint8Array);
 The JavaScript V8 engine enforces a maximum call stack argument limit (typically 65,536 items). Spreading or applying a large `Uint8Array` as function arguments overflows the execution stack.
 
 ### Remediation
-Refactored binary conversion into chunked processing blocks (8,192 bytes per chunk), or directly transmitting binary `Blob` objects via FormData:
+Refactored binary conversion into chunked processing blocks (32,768 bytes per chunk), or directly transmitting binary `Blob` objects via FormData:
 ```javascript
 export function bufferToBase64(buffer) {
-  const bytes = new Uint8Array(buffer);
-  const CHUNK_SIZE = 8192;
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   let binary = '';
-  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
-    const chunk = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.length));
-    binary += String.fromCharCode.apply(null, chunk);
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   return btoa(binary);
 }

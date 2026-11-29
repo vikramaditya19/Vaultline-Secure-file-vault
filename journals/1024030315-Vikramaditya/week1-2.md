@@ -13,7 +13,7 @@ encrypts files with the Web Crypto API before upload, and integrates with the te
 contract (auth, file storage, sharing) via a service abstraction layer.
 
 **Status:** ✅ RESOLVED — Frontend builds clean, runs against a mock backend, and is structured
-so the real backend (Node auth gateway + Python storage) can be swapped in without touching any
+so the FastAPI backend can be swapped in without touching any
 page or component.
 
 ---
@@ -77,7 +77,7 @@ Envelope Encryption & Zero-Re-encryption Sharing:
 
 > [!TIP]
 > **Solution:** One PBKDF2 derivation (600,000 iterations) from the password, then split via
-> **HKDF** into two independent values — `authProof` (sent to the backend, bcrypt'd there,
+> **HKDF** into two independent values — `authProof` (sent to the backend, hashed with Argon2id there,
 > used only to verify login) and `wrapKey` (never leaves the browser, used only to
 > encrypt/decrypt the local private key). See `src/crypto/passwordAuth.js`.
 
@@ -90,8 +90,8 @@ Cryptographic Subkey Derivation & Privilege Boundary:
                      [ Master Derived Key (MDK, 32 bytes) ]
                                     │
             ┌───────────────────────┴───────────────────────┐
-            ▼ (HKDF-Expand, info: "auth")                   ▼ (HKDF-Expand, info: "wrap")
-      [ authProof (32 bytes) ]                      [ wrapKey (AES-KW, 32 bytes) ]
+            ▼ (HKDF, info: "vaultline-auth-v1")             ▼ (HKDF, info: "vaultline-wrap-v1")
+      [ authProof (32 bytes) ]                      [ wrapKey (AES-GCM, 32 bytes) ]
             │                                               │
             ▼ (Base64)                                      ▼
     Sent to Backend API                             Kept in volatile JS memory only
@@ -181,10 +181,10 @@ npm run build
 > [!TIP]
 > **Solution:** Engineered a strict 3-tier service abstraction layer:
 > 1. **Pages & Hooks (`useFiles`, `useAuth`)**: Only consume clean domain service functions (`fileService.uploadFile()`, `authService.login()`).
-> 2. **Service Facades (`src/services/`)**: Uniform interface delegating either to `mock/` or `apiClient.js` based on environment configuration (`VITE_USE_MOCK`).
+> 2. **Services (`src/services/`)**: One interface, first backed by in-memory mocks in `src/services/mock/` and later by API calls through `apiClient`.
 > 3. **Crypto Pipeline (`src/crypto/`)**: Standalone, framework-agnostic Web Crypto implementation that executes client-side before any network payload is constructed.
 >
-> Result: The entire backend integration swapped from mock to FastAPI without changing a single line in any page or UI component.
+> Result: the move from the mocks to FastAPI happened behind the service interface.
 
 ---
 
@@ -200,8 +200,6 @@ npm run build
 
 ## Next Steps
 
-- [ ] Swap `src/api/endpoints.js` placeholders for real routes once Ishjaap's Auth gateway and
-      Sukhansh's Storage service are reachable.
-- [ ] Replace the three `services/*.js` mock delegations with real `apiClient` calls — no page
-      or component should need to change (see README "Swapping in the real backend").
+- [x] Point `src/api/endpoints.js` at the real routes (done by the mid-semester release).
+- [x] Replace the mock service delegations with `apiClient` calls (done by the mid-semester release).
 - [ ] Add chunked file encryption before testing with large files.

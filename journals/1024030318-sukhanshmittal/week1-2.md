@@ -1,4 +1,4 @@
----
+# Vaultline Backend Foundation & Initial Integration — Weeks 1–2
 
 ## Git Commit Evidence — Backend Foundation & Initial Integration
 
