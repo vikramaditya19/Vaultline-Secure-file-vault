@@ -23,5 +23,6 @@ export function describeEvent(event, currentEmail, filename) {
     target: person(event.targetEmail),
     file: filename ?? (event.fileId ? `a file you can no longer open (${event.fileId.slice(0, 8)})` : 'a file'),
   }).replace("you's", 'your')
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  // Only our own wording is capitalised; email addresses stay as written.
+  return text.replace(/^you/, 'You')
 }

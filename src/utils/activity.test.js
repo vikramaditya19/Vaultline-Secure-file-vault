@@ -10,7 +10,7 @@ describe('activity sentences', () => {
     expect(describeEvent(shared, me, 'notes.txt')).toBe(`You shared notes.txt with ${friend}`)
 
     const revoked = { action: 'file.revoked', actorEmail: friend, targetEmail: me, fileId: 'abc' }
-    expect(describeEvent(revoked, me, 'plan.pdf')).toBe(`${friend.replace('f', 'F')} revoked your access to plan.pdf`)
+    expect(describeEvent(revoked, me, 'plan.pdf')).toBe(`${friend} revoked your access to plan.pdf`)
   })
 
   it('falls back to a short ID when the name cannot be decrypted', () => {
