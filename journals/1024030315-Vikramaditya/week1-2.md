@@ -81,6 +81,26 @@ Envelope Encryption & Zero-Re-encryption Sharing:
 > used only to verify login) and `wrapKey` (never leaves the browser, used only to
 > encrypt/decrypt the local private key). See `src/crypto/passwordAuth.js`.
 
+```text
+Cryptographic Subkey Derivation & Privilege Boundary:
+
+                 [ User Password ] + [ Salt (16 bytes) ]
+                                    │
+                                    ▼ (PBKDF2-HMAC-SHA256, 600,000 iterations)
+                     [ Master Derived Key (MDK, 32 bytes) ]
+                                    │
+            ┌───────────────────────┴───────────────────────┐
+            ▼ (HKDF-Expand, info: "auth")                   ▼ (HKDF-Expand, info: "wrap")
+      [ authProof (32 bytes) ]                      [ wrapKey (AES-KW, 32 bytes) ]
+            │                                               │
+            ▼ (Base64)                                      ▼
+    Sent to Backend API                             Kept in volatile JS memory only
+   (Hashed with Argon2id)                          (Used to unwrap RSA Private Key)
+            │                                               │
+    [ Backend Storage ]                            [ Decrypted Private Key in RAM ]
+ (Cannot reverse to wrapKey!)                       (Zero server access possible!)
+```
+
 ---
 
 ### 3. Vite build warning: mixed static and dynamic imports
