@@ -8,6 +8,7 @@ export const ENDPOINTS = {
     fetchSalt: '/auth/fetch-salt',
     login: '/auth/login',
     logout: '/auth/logout',
+    changePassword: '/auth/change-password',
     lookupPublicKey: '/auth/lookup-public-key',
     me: '/auth/me',
   },

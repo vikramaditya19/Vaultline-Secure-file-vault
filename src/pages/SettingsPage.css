@@ -25,11 +25,6 @@
   box-shadow: 0 8px 24px rgba(59, 130, 246, 0.08);
 }
 
-.settings-section--placeholder {
-  border-style: dashed;
-  opacity: 0.6;
-}
-
 .settings-section__title {
   font-size: 1.1rem;
   font-weight: 600;

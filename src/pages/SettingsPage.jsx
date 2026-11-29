@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { fingerprintPublicKey } from '../crypto/fingerprint'
 import { exportPublicKey } from '../crypto/keyManagement'
+import { ChangePasswordForm } from '../components/settings/ChangePasswordForm'
 import './SettingsPage.css'
 
 export function SettingsPage() {
@@ -51,12 +52,13 @@ export function SettingsPage() {
         </p>
       </section>
 
-      <section className="settings-section settings-section--placeholder">
+      <section className="settings-section">
         <h2 className="settings-section__title">Change password</h2>
         <p className="settings-note">
-          Not implemented yet — changing your password needs to re-wrap your private key without touching any file
-          keys. Wiring this up is backend-dependent and will land once the auth endpoints are final.
+          Your private key is re-encrypted with the new password in this browser. Files and shares are unaffected.
+          A forgotten password still cannot be reset.
         </p>
+        <ChangePasswordForm />
       </section>
     </div>
   )

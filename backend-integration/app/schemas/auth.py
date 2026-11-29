@@ -38,6 +38,15 @@ class LoginRequest(BaseModel):
     authProofB64: str = Field(..., min_length=32, max_length=256)
 
 
+class ChangePasswordRequest(BaseModel):
+    """The private key is re-encrypted in the browser; the keypair does not change."""
+
+    currentAuthProofB64: str = Field(..., min_length=32, max_length=256)
+    newAuthProofB64: str = Field(..., min_length=32, max_length=256)
+    newSaltB64: str = Field(..., min_length=16, max_length=64)
+    newWrappedPrivateKeyB64: str = Field(..., min_length=100, max_length=8192)
+
+
 class LogoutResponse(BaseModel):
     success: bool = True
 

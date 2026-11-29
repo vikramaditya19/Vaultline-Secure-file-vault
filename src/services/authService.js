@@ -11,6 +11,9 @@ export const authService = {
   async login(payload) {
     return (await apiClient.post(ENDPOINTS.auth.login, payload)).data
   },
+  async changePassword(payload) {
+    return (await apiClient.post(ENDPOINTS.auth.changePassword, payload)).data
+  },
   async logout() {
     return (await apiClient.post(ENDPOINTS.auth.logout)).data
   },

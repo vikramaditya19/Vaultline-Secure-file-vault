@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import User
 from app.rate_limit import enforce_auth_limit
 from app.schemas.auth import (
+    ChangePasswordRequest,
     FetchSaltRequest,
     FetchSaltResponse,
     LoginRequest,
@@ -74,6 +75,26 @@ def login_user(body: LoginRequest, request: Request, db: Session = Depends(get_d
     user = find_user(db, body.email)
     if not user or not verify_auth_proof(body.authProofB64, user.hashed_auth_proof):
         raise HTTPException(status_code=401, detail="Incorrect email or password.")
+    return session_response(user)
+
+
+@router.post("/change-password", response_model=SessionResponse)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    current_user: TokenData = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    enforce_auth_limit(request, "change-password", current_user.email)
+    user = db.get(User, current_user.user_id)
+    # 403, not 401: the session is fine, the confirmation is wrong.
+    if not verify_auth_proof(body.currentAuthProofB64, user.hashed_auth_proof):
+        raise HTTPException(status_code=403, detail="Current password is incorrect.")
+    user.hashed_auth_proof = hash_auth_proof(body.newAuthProofB64)
+    user.salt = body.newSaltB64
+    user.wrapped_private_key = body.newWrappedPrivateKeyB64
+    db.commit()
+    # Every older token is now rejected, so hand back a new one.
     return session_response(user)
 
 

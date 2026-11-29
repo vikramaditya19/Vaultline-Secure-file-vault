@@ -200,3 +200,33 @@ def test_oversized_upload_is_rejected_and_leaves_nothing_behind(monkeypatch):
         assert response.status_code == 413
         assert set(settings.UPLOAD_DIR.iterdir()) == before
         assert client.get("/api/files", headers=headers).json()["files"] == []
+
+
+def test_password_change_replaces_the_credential_and_ends_old_sessions():
+    with TestClient(app) as client:
+        payload = register_payload()
+        auth = client.post("/api/auth/register", json=payload).json()
+        old_headers = {"Authorization": f"Bearer {auth['token']}"}
+        change = {
+            "currentAuthProofB64": payload["authProofB64"],
+            "newAuthProofB64": "bmV3LXByb29m" * 8,
+            "newSaltB64": "bmV3LXNhbHQtdmFsdWU=",
+            "newWrappedPrivateKeyB64": "bmV3LXdyYXBwZWQta2V5" * 8,
+        }
+
+        wrong = {**change, "currentAuthProofB64": "d3JvbmctcHJvb2Yt" * 8}
+        assert client.post("/api/auth/change-password", headers=old_headers, json=wrong).status_code == 403
+        assert client.get("/api/auth/me", headers=old_headers).status_code == 200
+
+        changed = client.post("/api/auth/change-password", headers=old_headers, json=change)
+        assert changed.status_code == 200
+        assert client.get("/api/auth/me", headers=old_headers).status_code == 401
+        new_headers = {"Authorization": f"Bearer {changed.json()['token']}"}
+        assert client.get("/api/auth/me", headers=new_headers).status_code == 200
+
+        email = payload["email"]
+        assert client.post("/api/auth/fetch-salt", json={"email": email}).json()["salt"] == change["newSaltB64"]
+        old_login = {"email": email, "authProofB64": payload["authProofB64"]}
+        assert client.post("/api/auth/login", json=old_login).status_code == 401
+        new_login = client.post("/api/auth/login", json={"email": email, "authProofB64": change["newAuthProofB64"]})
+        assert new_login.json()["wrappedPrivateKeyB64"] == change["newWrappedPrivateKeyB64"]

@@ -13,6 +13,7 @@ import {
   bufferToBase64,
   generateSalt,
 } from '../crypto'
+import { rewrapForNewPassword } from '../crypto/passwordChange'
 
 export const AuthContext = createContext(null)
 
@@ -99,6 +100,24 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const changePassword = useCallback(
+    async (currentPassword, newPassword) => {
+      const { salt: currentSaltB64 } = await authService.fetchSalt({ email: session.user.email })
+      const change = await rewrapForNewPassword({
+        currentPassword,
+        currentSaltB64,
+        wrappedPrivateKeyB64: session.wrappedPrivateKeyB64,
+        newPassword,
+      })
+      const result = await authService.changePassword(change)
+      // The unlocked keys are unchanged; only the token and stored envelope are new.
+      setSession((current) =>
+        current && { ...current, token: result.token, wrappedPrivateKeyB64: result.wrappedPrivateKeyB64 }
+      )
+    },
+    [session]
+  )
+
   const logout = useCallback(async () => {
     try {
       await authService.logout()
@@ -120,9 +139,10 @@ export function AuthProvider({ children }) {
       isInitializing,
       register,
       login,
+      changePassword,
       logout,
     }),
-    [session, token, isInitializing, register, login, logout]
+    [session, token, isInitializing, register, login, changePassword, logout]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
