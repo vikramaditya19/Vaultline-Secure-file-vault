@@ -14,6 +14,12 @@ This changelog records meaningful product and security changes. Historical imple
 - Confirmation before deleting a file.
 - GitHub Actions workflow running both test suites.
 
+### Interface
+
+- Landing page cut to one screen; floating background decoration removed.
+- Demo rebuilt as six plain steps. Key derivation and sharing, previously simulated, now run real cryptography.
+- Quieter dashboard, settings, sign-in and navigation.
+
 ### Fixed
 
 - Upload wrapped the owner's file key with a public key fetched from the server, so a dishonest server could substitute its own.

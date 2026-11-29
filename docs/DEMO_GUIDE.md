@@ -15,7 +15,7 @@ Do not refresh the page during the demo. Keys live in memory, so a refresh signs
 
 ## 1. Walkthrough page (2 minutes)
 
-Open `/demo`. It runs the cryptography in the browser with sample data and needs no backend. Its six chapters are Key Derivation, Telemetry Encrypt, Storage & Journey, Zero-Copy Share, Tamper Sandbox and Formal Audit. Show Key Derivation and Tamper Sandbox if time is short.
+Open `/demo`. Every step runs the real cryptography in the browser on sample data and needs no backend. The six steps are Keys, Encrypt, Storage, Share, Tamper and Audit. Show Keys and Tamper if time is short.
 
 ## 2. The password never leaves (2 minutes)
 
