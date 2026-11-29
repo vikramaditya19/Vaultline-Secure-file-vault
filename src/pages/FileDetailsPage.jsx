@@ -23,6 +23,7 @@ export function FileDetailsPage() {
   const [metadata, setMetadata] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -47,7 +48,7 @@ export function FileDetailsPage() {
     return () => {
       cancelled = true
     }
-  }, [fileId, user.id, privateKey])
+  }, [fileId, user.id, privateKey, attempt])
 
   async function handleDownload() {
     try {
@@ -83,7 +84,7 @@ export function FileDetailsPage() {
   }
 
   if (isLoading) return <LoadingState label="Decrypting file details…" />
-  if (error) return <ErrorState description={error} onRetry={() => window.location.reload()} />
+  if (error) return <ErrorState description={error} onRetry={() => setAttempt((n) => n + 1)} />
 
   return (
     <div className="file-details">
