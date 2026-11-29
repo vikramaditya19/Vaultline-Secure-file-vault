@@ -14,6 +14,7 @@ from app.config import Settings
 from app.database import engine
 from app.main import app
 from app.models import Base
+from app.utils.auth_utils import verify_auth_proof
 from fastapi.testclient import TestClient
 
 
@@ -134,3 +135,10 @@ def test_owner_can_share_and_revoke_recipient_access():
         })
         assert revoked.status_code == 200
         assert client.get(f"/api/files/{file_id}/download", headers=recipient_headers).status_code == 404
+
+
+def test_hashes_written_by_the_previous_library_still_verify():
+    stored = "$argon2id$v=19$m=65536,t=3,p=4$G0OoNYaQUsrZu7eWEkIIIQ$YPuBHZ+Z2w+z6QZIIyFbM0gBgjYr31hmQjESlwzeHp8"
+    assert verify_auth_proof("sample-proof-for-compat-test", stored)
+    assert not verify_auth_proof("a-different-proof", stored)
+    assert not verify_auth_proof("sample-proof-for-compat-test", "not-a-hash")

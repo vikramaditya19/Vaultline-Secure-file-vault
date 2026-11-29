@@ -10,14 +10,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
-from app.database import init_db, test_connection
+from app.database import database_is_up, init_db
 from app.routers import auth, files, sharing
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
-    print(f"Vaultline API ready; database={'connected' if test_connection() else 'unavailable'}")
+    print(f"Vaultline API ready; database={'connected' if database_is_up() else 'unavailable'}")
     yield
     print("Vaultline API stopped")
 
@@ -59,7 +59,7 @@ def root():
 
 @app.get("/health")
 def health_check():
-    connected = test_connection()
+    connected = database_is_up()
     return {"status": "healthy" if connected else "unhealthy", "database": "connected" if connected else "disconnected", "api": "operational"}
 
 
