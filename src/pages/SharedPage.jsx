@@ -1,5 +1,6 @@
 import { useFiles } from '../hooks/useFiles'
 import { useToast } from '../hooks/useToast'
+import { saveFile } from '../utils/saveFile'
 import { FileList } from '../components/files/FileList'
 import './FilesPage.css'
 
@@ -11,12 +12,7 @@ export function SharedPage() {
 
   async function handleDownload(file) {
     try {
-      const { file: decrypted, objectUrl } = await downloadFile(file.id)
-      const a = document.createElement('a')
-      a.href = objectUrl
-      a.download = decrypted.name
-      a.click()
-      URL.revokeObjectURL(objectUrl)
+      saveFile(await downloadFile(file.id))
       toast.success('Decrypted and downloaded.')
     } catch (err) {
       toast.error(err.message || 'Could not download this file.')

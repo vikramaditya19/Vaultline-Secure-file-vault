@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 import { useModal } from '../hooks/useModal'
+import { useConfirmDelete } from '../hooks/useConfirmDelete'
+import { saveFile } from '../utils/saveFile'
 import { fileService } from '../services'
 import { decryptFileMetadata, unwrapFileKey, decryptToFile } from '../crypto/fileCrypto'
 import { LoadingState } from '../components/common/LoadingState'
@@ -18,6 +20,7 @@ export function FileDetailsPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const { openModal } = useModal()
+  const confirmDelete = useConfirmDelete()
 
   const [detail, setDetail] = useState(null)
   const [metadata, setMetadata] = useState(null)
@@ -54,12 +57,7 @@ export function FileDetailsPage() {
     try {
       const raw = await fileService.download({ userId: user.id, fileId })
       const dek = await unwrapFileKey(raw.wrappedKeyB64, privateKey)
-      const { file, objectUrl } = await decryptToFile(raw.ciphertext, raw.encryptedMetadataB64, dek)
-      const a = document.createElement('a')
-      a.href = objectUrl
-      a.download = file.name
-      a.click()
-      URL.revokeObjectURL(objectUrl)
+      saveFile(await decryptToFile(raw.ciphertext, raw.encryptedMetadataB64, dek))
       toast.success('Decrypted and downloaded.')
     } catch (err) {
       toast.error(err.message || 'Could not decrypt this file — wrong key or tampered data.')
@@ -129,7 +127,7 @@ export function FileDetailsPage() {
             </Button>
           )}
           {detail.isOwner && (
-            <Button variant="danger" onClick={handleDelete}>
+            <Button variant="danger" onClick={() => confirmDelete(metadata.filename, handleDelete)}>
               Delete
             </Button>
           )}

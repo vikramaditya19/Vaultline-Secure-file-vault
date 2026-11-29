@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import { useFiles } from '../hooks/useFiles'
 import { useToast } from '../hooks/useToast'
+import { saveFile } from '../utils/saveFile'
+import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { FileList } from '../components/files/FileList'
 import { Button } from '../components/common/Button'
 import { formatBytes } from '../utils/formatters'
@@ -9,6 +11,7 @@ import './DashboardPage.css'
 export function DashboardPage() {
   const { files, isLoading, error, refresh, downloadFile, deleteFile } = useFiles()
   const toast = useToast()
+  const confirmDelete = useConfirmDelete()
   const navigate = useNavigate()
 
   const ownedFiles = files.filter((f) => f.isOwner)
@@ -17,25 +20,22 @@ export function DashboardPage() {
 
   async function handleDownload(file) {
     try {
-      const { file: decrypted, objectUrl } = await downloadFile(file.id)
-      const a = document.createElement('a')
-      a.href = objectUrl
-      a.download = decrypted.name
-      a.click()
-      URL.revokeObjectURL(objectUrl)
+      saveFile(await downloadFile(file.id))
       toast.success('Decrypted and downloaded.')
     } catch (err) {
       toast.error(err.message || 'Could not download this file.')
     }
   }
 
-  async function handleDelete(file) {
-    try {
-      await deleteFile(file.id)
-      toast.success('File deleted.')
-    } catch (err) {
-      toast.error(err.message || 'Could not delete this file.')
-    }
+  function handleDelete(file) {
+    confirmDelete(file.metadata?.filename ?? 'This file', async () => {
+      try {
+        await deleteFile(file.id)
+        toast.success('File deleted.')
+      } catch (err) {
+        toast.error(err.message || 'Could not delete this file.')
+      }
+    })
   }
 
   return (

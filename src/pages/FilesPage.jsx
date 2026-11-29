@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useFiles } from '../hooks/useFiles'
 import { useToast } from '../hooks/useToast'
+import { saveFile } from '../utils/saveFile'
+import { useConfirmDelete } from '../hooks/useConfirmDelete'
 import { useModal } from '../hooks/useModal'
 import { UploadDropzone } from '../components/files/UploadDropzone'
 import { UploadProgressList } from '../components/files/UploadProgressList'
@@ -13,6 +15,7 @@ let uploadIdCounter = 0
 export function FilesPage() {
   const { files, isLoading, error, refresh, uploadFile, downloadFile, deleteFile } = useFiles()
   const toast = useToast()
+  const confirmDelete = useConfirmDelete()
   const { openModal } = useModal()
   const [uploads, setUploads] = useState([])
 
@@ -42,25 +45,22 @@ export function FilesPage() {
 
   async function handleDownload(file) {
     try {
-      const { file: decrypted, objectUrl } = await downloadFile(file.id)
-      const a = document.createElement('a')
-      a.href = objectUrl
-      a.download = decrypted.name
-      a.click()
-      URL.revokeObjectURL(objectUrl)
+      saveFile(await downloadFile(file.id))
       toast.success('Decrypted and downloaded.')
     } catch (err) {
       toast.error(err.message || 'Could not download this file. Wrong key or tampered data.')
     }
   }
 
-  async function handleDelete(file) {
-    try {
-      await deleteFile(file.id)
-      toast.success('File deleted.')
-    } catch (err) {
-      toast.error(err.message || 'Could not delete this file.')
-    }
+  function handleDelete(file) {
+    confirmDelete(file.metadata?.filename ?? 'This file', async () => {
+      try {
+        await deleteFile(file.id)
+        toast.success('File deleted.')
+      } catch (err) {
+        toast.error(err.message || 'Could not delete this file.')
+      }
+    })
   }
 
   function handleShare(file) {
