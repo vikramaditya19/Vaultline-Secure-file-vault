@@ -1980,8 +1980,21 @@
     justify-content: space-between;
   }
 
+  .demo-controls__inner {
+    flex-direction: column-reverse;
+    gap: 12px;
+    align-items: stretch;
+  }
+
   .nav-action-wrap button {
     flex: 1;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+  }
+
+  .nav-action-wrap button span {
+    white-space: normal;
   }
 
   .audit-nav-tabs {
