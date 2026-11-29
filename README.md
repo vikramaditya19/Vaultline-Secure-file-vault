@@ -17,7 +17,7 @@ React 18 and the Web Crypto API on the front, FastAPI and SQLAlchemy on the back
 
 ## Run it
 
-You need Node 20.19 or newer and Python 3.10 or newer. SQLite is the default, so there is no database to set up.
+You need Node 22.13 or newer and Python 3.10 or newer. SQLite is the default, so there is no database to set up.
 
 Backend, from `backend-integration/`:
 
