@@ -1,122 +1,58 @@
-# Vaultline Presentation & Demonstration Guide
+# Demo guide
 
-```text
-  ██╗   ██╗ █████╗ ██╗   ██╗██╗  ████████╗██╗     ██╗███╗   ███╗███████╗
-  ██║   ██║██╔══██╗██║   ██║██║  ╚══██╔══╝██║     ██║████╗  ██║██╔════╝
-  ██║   ██║███████║██║   ██║██║     ██║   ██║     ██║██╔██╗ ██║█████╗  
-  ╚██╗ ██╔╝██╔══██║██║   ██║██║     ██║   ██║     ██║██║╚██╗██║██╔══╝  
-   ╚████╔╝ ██║  ██║╚██████╔╝███████╗██║   ███████╗██║██║ ╚████║███████╗
-    ╚═══╝  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝   ╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
-                     EVALUATOR & DEMONSTRATION RUNBOOK
-```
+About ten minutes. Start both services as in the [README](../README.md).
 
----
+## Setup
 
-## 1. Demonstration Strategy & Formats
+Use two browser windows, one of them private, so two accounts can be open at once. Use throwaway accounts on your own machine:
 
-Vaultline offers two distinct demonstration tracks suited for different evaluation time limits:
+| Role | Email | Password |
+|---|---|---|
+| Owner | `owner@example.com` | `VaultDemo2026Owner` |
+| Recipient | `friend@example.com` | `VaultDemo2026Friend` |
 
-| Track | Target Route | Time Required | Setup Needed | Purpose |
-|---|---|:---:|---|---|
-| **Track A: In-Website Guided Demo & Testbench** | `/demo` | ~3–4 Minutes | Zero setup (Frontend only) | Rapid conceptual review, real Web Crypto execution, live tamper sandbox, F1 telemetry walkthrough |
-| **Track B: Full End-to-End Live Workflow** | Live Auth App | ~7 Minutes | Frontend (`:5173`) + Backend (`:8000`) | Comprehensive technical evaluation, persistence, multi-user sharing & revocation |
+Do not refresh the page during the demo. Keys live in memory, so a refresh signs you out (worth saying if asked).
 
----
+## 1. Walkthrough page (2 minutes)
 
-## 2. Track A: In-Website Guided Demo & Testbench (3–4 Minute Script)
+Open `/demo`. It runs the cryptography in the browser with sample data and needs no backend. Its six chapters are Key Derivation, Telemetry Encrypt, Storage & Journey, Zero-Copy Share, Tamper Sandbox and Formal Audit. Show Key Derivation and Tamper Sandbox if time is short.
 
-Direct URL: `http://localhost:5173/demo` (or click **"Start Guided Demo"** on the landing page).
+## 2. The password never leaves (2 minutes)
 
-Persona: **Max Verstappen** (`max.verstappen@redbullracing.com` · Oracle Red Bull Racing)  
-Dataset: **RB20 Powertrain & Telemetry Envelopes** (with custom file upload support).
+1. Open the browser's Network tab and register the owner.
+2. Show the request body: a proof, a salt and keys, but no password.
+3. Register the recipient in the private window.
 
-```text
-┌────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                               INTERACTIVE 6-CHAPTER CRYPTOGRAPHIC TESTBENCH                            │
-│                                                                                                        │
-│  [0. HKDF SPLIT] ──► [1. WEBCRYPTO] ──► [2. STORAGE] ──► [3. ZERO-COPY] ──► [4. TAMPER] ──► [5. AUDIT] │
-└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+## 3. Upload and share (2 minutes)
 
-### Chapter 0: Master Key Derivation & Domain Separation
-- **Action:** Adjust the PBKDF2 iteration slider (default 600,000) and change the raw password. Observe the live key derivation hierarchy tree.
-- **Talking Point:** *"Vaultline enforces dual-branch domain separation via RFC 5869 HKDF. Notice Branch A outputs `authProof` (sent to the server to be hashed with Argon2id), while Branch B produces `wrapKey` in volatile memory. Because HKDF is one-way, even an adversary with full database access cannot deduce `wrapKey`."*
+1. Upload a file as the owner. Show that the upload request holds only ciphertext and encoded fields, with no filename.
+2. Click **Share**, enter the recipient, click **Check key**.
+3. Open **Settings** in the recipient window and compare the two fingerprints aloud.
+4. Click **Share file**.
+5. In the recipient window open **Shared with me** and download. The original name and content come back.
 
-### Chapter 1: Real-Time Web Crypto Encryption Pipeline
-- **Action:** Select a preset telemetry document (e.g., `telemetry_rb20_f92c10.json`) or click **"Drop any document or click to browse"** to upload any custom local file. Click **"Execute Real Web Crypto Encryption"**.
-- **Talking Point:** *"This is not a mock simulation. The browser executes W3C `window.crypto.subtle` directly in RAM. It generates a fresh 256-bit AES-GCM DEK, encrypts payload bytes with a 96-bit Content IV, encrypts metadata with a distinct 96-bit Meta IV, and wraps the DEK under Max's RSA-3072 public key. Inspect the Wire Inspector tabs to see the raw key envelope, ciphertext hex bytes, and encrypted metadata."*
+## 4. Revoke and re-encrypt (2 minutes)
 
-### Chapter 2: End-to-End Telemetry Journey
-- **Action:** Review the 5-stage architecture pipeline card.
-- **Talking Point:** *"Here is the complete zero-knowledge lifecycle: Step 1 occurs in browser memory where the DEK is generated. Step 2 dispatches ciphertext over TLS. In Step 3, FastAPI receives opaque buffers with zero visibility into plaintext. In Step 4, encrypted bytes are written to disk (`.enc`). In Step 5, the relational database only stores metadata and wrapped key envelopes."*
+1. Reopen the share window as the owner. Leave **Re-encrypt with a new key when revoking** ticked and click **Revoke**.
+2. In the recipient window switch to another page and back: the file is gone.
+3. As the owner, download the file to show it still opens.
 
-### Chapter 3: Zero-Copy Multi-Party Envelope Sharing
-- **Action:** Select recipient **Adrian Newey** (`Chief Technical Officer`) or **Gianpiero Lambiase** (`Race Engineer`) and click **"Grant Access"**.
-- **Talking Point:** *"Notice what happens during sharing: zero bytes of ciphertext are re-uploaded. Max's browser unwraps the file DEK using his private RSA key in memory and re-wraps it with Adrian Newey's RSA-3072 public key. The server acts purely as a blind relay storing the new envelope."*
+## 5. Account security (2 minutes)
 
-### Chapter 4: Local Decryption & Live AEAD Tamper Sandbox
-- **Action:** First click **"Decrypt Telemetry in Memory"** to demonstrate verified decryption. Next, toggle the **"Inject Single-Byte Ciphertext Corruption"** switch and click **"Attempt Decryption Under Attack"**.
-- **Talking Point:** *"Notice the result: W3C SubtleCrypto throws an `OperationError: Tag mismatch / authentication failed`. Because AES-256-GCM employs an authenticated tag, tampering with even a single bit causes immediate failure, eliminating chosen-ciphertext and padding oracle attacks."*
+1. Open **Activity** as the owner and walk through the events.
+2. In the recipient window change the password in **Settings**, sign out, and sign in with the new one.
+3. Mention the 15-minute lock and the limit on sign-in attempts.
 
-### Chapter 5: Security Guarantees & Verification Matrix
-- **Action:** Toggle between the **"Security Guarantees"** and **"Threat & Attack Matrix"** tabs.
-- **Talking Point:** *"This matrix summarizes our formal invariants: complete confidentiality against server compromise, zero plaintexts on disk, cryptographically enforced instant revocation, and zero-knowledge domain separation."*
+## Likely questions
 
----
+**Isn't HTTPS enough?** HTTPS protects data on the way. The server still receives plaintext. Here it only receives ciphertext.
 
-## 3. Track B: Full Live Technical Evaluation (7-Minute Script)
+**What if the database leaks?** The thief gets ciphertext, wrapped keys, emails, sizes and sharing relationships. To open anything they must guess a password, slowed by PBKDF2 and Argon2id.
 
-### Step 1: Start Services
-1. **Backend:**
-   ```powershell
-   cd backend-integration
-   .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-   ```
-2. **Frontend:**
-   ```powershell
-   npm run dev
-   ```
-3. Open Swagger UI at `http://localhost:8000/docs` in an adjacent tab to demonstrate live API requests.
+**What if the server lies about a public key?** Compare fingerprints. The app warns if a key changes after first use. It cannot protect the very first share without that comparison.
 
-### Step 2: Owner Registration & Encryption
-1. Open `http://localhost:5173/register`.
-2. Register Owner: `alice@example.com` with password `Password123!@#`.
-3. Open the browser DevTools Network tab. Show the `POST /api/auth/register` payload: point out that the password is **never** sent—only `authProofB64`, `saltB64`, `publicKeyB64`, and `wrappedPrivateKeyB64`.
-4. Upload a test PDF or image (`Annual_Report.pdf`).
-5. Observe the upload progress states: *Encrypting locally* -> *Uploading ciphertext* -> *Complete*.
+**Can a malicious server still win?** Yes, by serving altered JavaScript. See [what is not protected](SECURITY.md#what-is-not-protected).
 
-### Step 3: Salt Persistence & Repeat Login Proof
-1. Log out of Alice's account.
-2. In the Network tab, clear logs and log back in as `alice@example.com`.
-3. Highlight the two-step login:
-   - Request 1: `POST /api/auth/fetch-salt` returns Alice's exact persisted salt.
-   - Browser runs PBKDF2 (600k iterations) and reproduces `authProofB64` and `wrapKey`.
-   - Request 2: `POST /api/auth/login` verifies the proof and returns the wrapped private key.
-   - The vault successfully unlocks!
+**Why re-encrypt on revoke?** Deleting the share stops downloads through this server. A new key also makes a saved copy of the old key useless against the new ciphertext. A file already saved stays saved.
 
-### Step 4: Multi-User Sharing & Recipient Decryption
-1. Open an Incognito/Private browser window at `http://localhost:5173/register`.
-2. Register Recipient: `bob@example.com` with password `Password123!@#`.
-3. Switch back to Alice's window. Click **Share** on `Annual_Report.pdf`.
-4. Enter `bob@example.com` and submit.
-5. In Bob's incognito window, navigate to **Shared With Me**.
-6. Show `Annual_Report.pdf` appearing with Alice as the owner.
-7. Click **Download**. Observe the file downloading and opening with its exact original filename and content!
-
-### Step 5: Revocation & Negative Access Enforcement
-1. Switch back to Alice's window. Click **Manage Shares** on `Annual_Report.pdf`.
-2. Click **Revoke** next to Bob.
-3. Switch back to Bob's window and refresh. Confirm `Annual_Report.pdf` is instantly gone and access is terminated.
-
----
-
-## 4. Key Talking Points for Evaluators & Defense
-
-1. **Why not just HTTPS/TLS?**  
-   *TLS only protects data in transit between the client and server. Once it reaches the cloud server, it sits in plaintext in memory and storage unless end-to-end encrypted.*
-
-2. **How is Vaultline different from typical client-side encryption?**  
-   *Vaultline separates authentication from data decryption using dual-branch HKDF, and uses multi-party RSA-OAEP envelope encryption so files can be shared instantly without re-encrypting or re-uploading large payloads.*
-
-3. **What happens if the server database is compromised?**  
-   *The attacker only gets opaque ciphertext files (`.enc`), encrypted metadata blobs, and wrapped DEKs. They cannot decrypt anything without the client's raw master password or in-memory private key.*
+**Why does changing the password not re-encrypt files?** Files are locked with their own keys, which are wrapped for your RSA key. Only that private key depends on the password.

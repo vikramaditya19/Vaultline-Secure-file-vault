@@ -2,6 +2,40 @@
 
 This changelog records meaningful product and security changes. Historical implementation notes are preserved in the [combined team journal](journals/COMBINED_TEAM_JOURNAL.md).
 
+## 2026-11-29 — End-semester release
+
+### Added
+
+- Key fingerprints in the share window and Settings, with a warning when a recipient's key changes.
+- Revocation that re-encrypts the file under a new key.
+- Password change that re-encrypts only the private key.
+- Activity log for sign-ins, failed attempts, uploads, downloads and sharing.
+- Automatic lock after 15 minutes without input.
+- Confirmation before deleting a file.
+- GitHub Actions workflow running both test suites.
+
+### Fixed
+
+- Upload wrapped the owner's file key with a public key fetched from the server, so a dishonest server could substitute its own.
+- Sign-out kept the keys in memory if the server call failed.
+- Upload times were off by the local UTC offset.
+- Sharing downloaded the whole file to read its key envelope.
+- Retrying a failed file page reloaded the app and signed the user out.
+
+### Security
+
+- Rate limits on registration, salt lookup, sign-in and password change.
+- Tokens stop working when the password changes or the account is removed.
+- The unlocked private key can no longer be exported by page scripts.
+- Oversized requests are refused from their declared length, and accepted uploads are copied to disk in chunks instead of being read into memory.
+- Updated npm packages with known vulnerabilities.
+
+### Changed
+
+- Backend trimmed to the code that runs; `argon2-cffi` replaces `passlib`. Existing accounts still sign in.
+- Documentation rewritten and consolidated.
+- Removed mock services, unused database scripts and old changelog tooling.
+
 ## 2026-09-14 — Release candidate documentation and quality pass
 
 ### Added
@@ -53,4 +87,4 @@ The repository contains earlier frontend, backend, and troubleshooting work from
 
 ## Release note
 
-This is an academic/local release candidate. Large-file chunking, hard revocation, refresh-token rotation, public-key transparency, object storage, and independent security review remain explicitly open.
+This is an academic project. Large-file chunking, file signatures, refresh tokens, a public-key transparency log, object storage and independent security review remain open.

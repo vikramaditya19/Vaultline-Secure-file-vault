@@ -1,157 +1,80 @@
-# Vaultline Security Model & Cryptographic Threat Analysis
+# Security
 
-```text
-  ██╗   ██╗ █████╗ ██╗   ██╗██╗  ████████╗██╗     ██╗███╗   ██╗███████╗
-  ██║   ██║██╔══██╗██║   ██║██║  ╚══██╔══╝██║     ██║████╗  ██║██╔════╝
-  ██║   ██║███████║██║   ██║██║     ██║   ██║     ██║██╔██╗ ██║█████╗  
-  ╚██╗ ██╔╝██╔══██║██║   ██║██║     ██║   ██║     ██║██║╚██╗██║██╔══╝  
-   ╚████╔╝ ██║  ██║╚██████╔╝███████╗██║   ███████╗██║██║ ╚████║███████╗
-    ╚═══╝  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝   ╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
-                     SECURITY & THREAT SPECIFICATION
-```
+## Goal
 
----
+Someone who reads the database and the upload folder should learn nothing about file contents or names, and should not be able to sign in as a user without guessing their password.
 
-## 1. Scope & Security Objective
+## What the server stores
 
-This document defines the security parameters, threat boundary, trust model, and cryptographic guarantees of **Vaultline**. 
+| Stored | Readable by the server |
+|---|---|
+| Email addresses | Yes |
+| Argon2id hash of the auth proof | Hash only |
+| PBKDF2 salt, RSA public key | Yes (not secret) |
+| Private key | No, encrypted with the wrap key |
+| File content, name, MIME type | No |
+| File keys | No, wrapped with RSA |
+| File size, timestamps, who shares with whom, activity log | Yes |
 
-### Primary Security Invariant
-> **The server, database, network transport, and underlying storage systems are untrusted by design.** A total compromise of the database records and ciphertext storage must **not** compromise:
-> 1. Plaintext file contents
-> 2. File metadata (names, types, sizes)
-> 3. Account master passwords
-> 4. Unwrapped RSA private keys
-> 5. Unwrapped Data Encryption Keys (DEKs)
+## Cryptography
 
----
+| Purpose | Algorithm |
+|---|---|
+| Password stretching | PBKDF2-HMAC-SHA-256, 600,000 iterations, 16-byte random salt |
+| Key separation | HKDF-SHA-256 with distinct labels for the auth proof and wrap key |
+| File content and metadata | AES-256-GCM, fresh 96-bit IV for each |
+| Private key at rest | AES-256-GCM under the wrap key |
+| File key envelopes | RSA-OAEP, 3072-bit, SHA-256 |
+| Server-side proof hashing | Argon2id |
+| Access tokens | JWT signed with HS256, 24 hours |
 
-## 2. Asset Classification & Protection State
+## Threats and controls (STRIDE)
 
-| Asset Class | Active Form (During Operation) | Stored / At-Rest Form | Server Visibility |
-|---|---|---|:---:|
-| **Master Password** | Browser memory only (transient) | Never stored, never transmitted | ❌ Zero Knowledge |
-| **RSA Private Key** | Browser memory (unwrapped) | PKCS#8 wrapped via AES-256-GCM (`wrapKey`) | ❌ Ciphertext Blob |
-| **RSA Public Key** | Memory & Database | SPKI format (Base64) | ✅ Public Asset |
-| **File DEK** | Browser memory during crypto op | RSA-OAEP wrapped per authorized recipient | ❌ Ciphertext Blob |
-| **File Content** | Browser memory buffer | AES-256-GCM ciphertext + 128-bit tag | ❌ Ciphertext Blob |
-| **File Metadata** | Browser memory JSON object | AES-256-GCM encrypted string (`encryptedMetadata`) | ❌ Ciphertext Blob |
-| **Auth Proof** | Transmitted over TLS at login | Argon2id password hash | ❌ Irreversible Hash |
-| **Session Credential** | Browser memory bearer token | Signed JWT (HS256) | ❌ Ephemeral Signature |
+| Threat | Control | What remains |
+|---|---|---|
+| **Spoofing** | Argon2id verification, signed tokens, rate limits on sign-in routes | A stolen token works until it expires or the password changes |
+| **Tampering** | GCM rejects modified ciphertext and metadata | The server can delete files or serve a different file (see below) |
+| **Repudiation** | Activity log of sign-ins, file and sharing events | The server controls the log |
+| **Information disclosure** | Encryption in the browser, key fingerprints with pinning | Sizes, timing and the sharing graph are visible |
+| **Denial of service** | 100 MB upload limit, early refusal by declared length, per-process rate limits on sign-in | A request with no declared length is buffered to a temporary file before rejection (cap body size at the proxy). No limit on upload or download frequency, no storage quota |
+| **Elevation of privilege** | Ownership and share checks in one module; unknown and forbidden files both give 404 on reads | Relies on the server being honest |
 
----
+## Controls added to the session
 
-## 3. Trust Boundary & Zone Model
+- The private key is non-extractable once unlocked.
+- The vault locks after 15 minutes without input.
+- A rejected token locks the vault.
+- Sign-out drops the keys even if the server cannot be reached.
+- Changing the password invalidates earlier tokens.
 
-```text
-┌────────────────────────────────────────────────────────┐
-│               TRUSTED ZONE: CLIENT BROWSER             │
-│                                                        │
-│   • Raw User Password Input                            │
-│   • Web Crypto API Subsystem                           │
-│   • In-Memory JavaScript Heap (Unwrapped Keys)         │
-│   • Local Decrypted File Buffers                       │
-└───────────────────────────┬────────────────────────────┘
-                            │ TLS 1.3 Transport Channel
-┌───────────────────────────▼────────────────────────────┐
-│              UNTRUSTED ZONE: SERVER & STORAGE          │
-│                                                        │
-│   • FastAPI Process Memory                             │
-│   • SQLAlchemy Relational Database                     │
-│   • Local Filesystem Ciphertext Directory              │
-│   • Application Logs & Monitoring Systems              │
-└────────────────────────────────────────────────────────┘
-```
+## Key substitution
 
----
+A server that returns its own public key for a recipient could read what is shared with them. Two things limit this:
 
-## 4. Detailed Cryptographic Specifications
+1. The share window shows the fingerprint of the key about to be used, and each user sees their own on the Settings page. Comparing them over another channel detects substitution.
+2. The browser remembers the fingerprint after the first share and blocks sharing if it changes until the user confirms.
 
-### 4.1 Master Password & Key Derivation Protocol
-Vaultline implements cryptographic domain separation via **PBKDF2-SHA-256** followed by **HKDF** (RFC 5869):
+Pins are stored per browser. On first use, or on a new device, the user is trusting the server unless they compare fingerprints. The owner's own envelope is not affected: it uses a public key derived from their private key.
 
-```text
-User Password + Random 16-Byte Salt
-                 │
-                 ▼
-      PBKDF2-SHA-256 (600,000 Iterations)
-                 │
-                 ▼
-       Master Derivation Key (Bits)
-                 │
-                 ├───────────────────────────────┐
-                 ▼                               ▼
-       HKDF Extract & Expand           HKDF Extract & Expand
-     Info: "vaultline-auth-v1"       Info: "vaultline-wrap-v1"
-          Length: 256 bits                Length: 256 bits
-                 │                               │
-                 ▼                               ▼
-            authProof                       wrapKey
-       (Sent to server for             (Used locally to wrap
-        Argon2id hashing)               RSA private key)
-```
+## What is not protected
 
-- **Salt Generation:** 16 cryptographically random bytes via `window.crypto.getRandomValues()`.
-- **Salt Persistence:** The exact registration salt is saved in the database. When the user logs in, the salt is fetched via `/api/auth/fetch-salt` to ensure deterministic derivation.
-- **Argon2id Parameters:** The server verifies `authProof` using Argon2id with memory-hard parameters resistant to GPU/ASIC password dictionary cracking.
+- **Altered application code.** The server delivers the JavaScript. A malicious or compromised host can ship code that captures passwords. This is the main limit of any browser-based encryption.
+- **Forged files.** Files are not signed. Anyone who knows your public key, including the server, could create a file that decrypts for you.
+- **Ciphertext is not bound to a file ID**, so the server could swap one of your files for another.
+- **Saved copies.** Revoking, even with re-encryption, cannot remove a file someone already downloaded.
+- **Old private key copies.** A password change keeps the same RSA pair. Someone who already has the old encrypted key and old password still has the private key.
+- **Account discovery.** Registration, salt lookup and key lookup reveal whether an email has an account. Rate limits only slow this down.
+- **Logout is local.** The token stays valid on the server until it expires.
+- **Weak passwords.** A database thief can guess passwords offline, slowed by PBKDF2 and Argon2id.
+- **No recovery.** A forgotten password means the files are lost.
+- **No independent review.** This is a student project.
 
-### 4.2 File Envelope Encryption Protocol
-- **Data Encryption Key (DEK):** Generated afresh for each file via `crypto.subtle.generateKey('AES-GCM', true, ['encrypt', 'decrypt'], length: 256)`.
-- **Content Encryption:** 
-  $$\text{Ciphertext} = \text{AES-256-GCM}(\text{DEK}, \text{IV}_{\text{content}}, \text{FileBytes})$$
-  A unique 96-bit random IV is prepended to the ciphertext.
-- **Metadata Encryption:**
-  $$\text{EncryptedMetadata} = \text{AES-256-GCM}(\text{DEK}, \text{IV}_{\text{metadata}}, \text{JSON}(\text{name, type, size}))$$
-  A distinct 96-bit random IV is prepended to the metadata ciphertext.
-- **Owner Key Wrapping:**
-  $$\text{WrappedKey}_{\text{owner}} = \text{RSA-OAEP-3072}(\text{PublicKey}_{\text{owner}}, \text{DEK}, \text{SHA-256})$$
+## Before any public deployment
 
-### 4.3 Multi-Party Cryptographic Sharing
-When user $A$ (Alice) shares a file with user $B$ (Bob):
-1. Alice requests Bob's public RSA key from the server: $\text{PublicKey}_B$.
-2. Alice's browser unwraps the file DEK using Alice's in-memory private key:
-   $$\text{DEK} = \text{RSA-OAEP-Decrypt}(\text{PrivateKey}_A, \text{WrappedKey}_A)$$
-3. Alice's browser wraps the same DEK using Bob's public key:
-   $$\text{WrappedKey}_B = \text{RSA-OAEP-Encrypt}(\text{PublicKey}_B, \text{DEK})$$
-4. Alice submits $\text{WrappedKey}_B$ to the backend sharing endpoint.
-5. **No plaintext data and no private keys are ever transmitted.** File content is never re-encrypted.
-
----
-
-## 5. STRIDE Threat Analysis & Mitigation Matrix
-
-| Threat Category | Specific Attack Vector | System Vulnerability | Mitigation & Invariant |
-|---|---|---|---|
-| **Spoofing** | Adversary attempts to log in as another user | Password guessing or credential stuffing | PBKDF2 (600k iter) + Argon2id hash. Wrong proof returns `401 Unauthorized`. |
-| **Tampering** | Attacker modifies ciphertext on server disk or in transit | Silent data corruption or bit-flipping attacks | AES-256-GCM authenticated encryption tag (128-bit). Tampered payload throws `OperationError` during Web Crypto decryption. |
-| **Repudiation** | User denies uploading or sharing an unauthorized file | Lack of non-repudiation audit trails | Database maintains immutable creation timestamps, owner foreign keys, and share grant logs. |
-| **Information Disclosure** | Database administrator or cloud vendor dumps database tables | Plaintext file or metadata leakage | Zero-Knowledge invariant: tables store only Base64 ciphertext, encrypted metadata, and RSA wrapped keys. |
-| **Denial of Service** | Malicious client uploads multi-gigabyte files to exhaust memory | Buffer overflow or disk saturation | Backend enforces `MAX_FILE_SIZE` (100 MB default) and returns `413 Request Entity Too Large`. |
-| **Elevation of Privilege** | User $B$ attempts to delete or share User $A$'s file | Insecure direct object reference (IDOR) | Backend verifies ownership via JWT claims. Non-owners receive `403 Forbidden` or `404 Not Found`. |
-
----
-
-## 6. Security Invariants (Engineering Rules)
-
-All future modifications must preserve the following non-negotiable rules:
-
-1. **Rule 1 (Zero Plaintext Transmissions):** Never transmit raw passwords, private keys, unwrapped DEKs, or plaintext file contents over any API route.
-2. **Rule 2 (No Persistent Unwrapped Keys):** Never store unwrapped private RSA keys in persistent browser storage (`localStorage`, `sessionStorage`, cookies, IndexedDB).
-3. **Rule 3 (Unique IV per Encryption):** Never reuse an IV under the same AES key. Every encryption operation must generate a fresh 96-bit random vector.
-4. **Rule 4 (No Metadata Leakage):** Never send original filenames or MIME types as raw HTTP query parameters, form headers, or database columns.
-5. **Rule 5 (Verified Identity Extraction):** Never trust user IDs provided in request parameters or request bodies. Identity must be extracted strictly from the validated JWT bearer signature.
-6. **Rule 6 (Hardened Production Secrets):** The backend must immediately crash on startup if `ENVIRONMENT=production` and `SECRET_KEY` is the default test string or shorter than 32 characters.
-
----
-
-## 7. Operational Production Hardening Checklist
-
-Before deploying Vaultline to an internet-accessible public environment:
-
-- [ ] **TLS Termination:** Enforce TLS 1.3 with strict HTTPS redirection and HSTS headers.
-- [ ] **Production Secret:** Set `SECRET_KEY` via a secure cloud vault (e.g., AWS Secrets Manager, HashiCorp Vault).
-- [ ] **CORS Lockdown:** Restrict `CORS_ORIGINS` to the exact deployed client origin.
-- [ ] **Database Engine:** Transition from local SQLite to managed PostgreSQL with encrypted storage and automated point-in-time backups.
-- [ ] **Object Storage:** Migrate local disk storage (`uploads/*.enc`) to encrypted object storage (e.g., AWS S3 with bucket encryption and private ACLs).
-- [ ] **Rate Limiting:** Implement IP-based and account-based rate limiting on `/api/auth/register`, `/api/auth/fetch-salt`, and `/api/auth/login`.
-- [ ] **Content Security Policy:** Deploy strict CSP headers preventing unauthorized script injection.
+- [ ] Serve over HTTPS with HSTS
+- [ ] Set `ENVIRONMENT=production` and a unique `SECRET_KEY`
+- [ ] Restrict `CORS_ORIGINS`
+- [ ] Add a Content Security Policy
+- [ ] Move rate limiting to a shared store and configure proxy headers so client addresses are real
+- [ ] Add storage quotas
+- [ ] Move to PostgreSQL and object storage with backups

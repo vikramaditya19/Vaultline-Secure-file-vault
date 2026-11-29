@@ -1,94 +1,54 @@
-# Vaultline Quality Gates & Verification Matrix
+# Testing
 
-```text
-  ██╗   ██╗ █████╗ ██╗   ██╗██╗  ████████╗██╗     ██╗███╗   ██╗███████╗
-  ██║   ██║██╔══██╗██║   ██║██║  ╚══██╔══╝██║     ██║████╗  ██║██╔════╝
-  ██║   ██║███████║██║   ██║██║     ██║   ██║     ██║██╔██╗ ██║█████╗  
-  ╚██╗ ██╔╝██╔══██║██║   ██║██║     ██║   ██║     ██║██║╚██╗██║██╔══╝  
-   ╚████╔╝ ██║  ██║╚██████╔╝███████╗██║   ███████╗██║██║ ╚████║███████╗
-    ╚═══╝  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝   ╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
-                     VERIFICATION & TEST RUNBOOK
-```
-
----
-
-## 1. Automated Verification Commands
-
-Vaultline enforces a zero-warning, zero-defect release policy across frontend and backend environments.
-
-### 1.1 Full Frontend Verification Pipeline
-Executes ESLint static analysis, Vitest unit/boundary suites, and the Vite production compilation build:
+## Run
 
 ```powershell
-# From repository root
 npm run verify
 ```
 
-Expected output:
-```text
-> secure-file-vault-frontend@0.1.0 verify
-> npm run lint && npm run test && npm run build
-
-✓ ESLint passed (0 errors, 0 warnings)
-✓ Vitest: 3 passed across 2 test files (crypto.test.js, fileService.test.js)
-✓ Vite build: dist/ generated successfully
-```
-
----
-
-### 1.2 Backend Integration & Authorization Suite
-Executes the Pytest suite covering database persistence, salt reproducibility, JWT verification, and negative authorization controls:
-
 ```powershell
-# In backend-integration directory
-cd backend-integration
-$env:PYTHONDONTWRITEBYTECODE='1'
-.\.venv\Scripts\python.exe -m pytest tests -q -p no:cacheprovider
+cd backend-integration; .\.venv\Scripts\python -m pytest tests -q
 ```
 
-Expected output:
-```text
-....                                                                     [100%]
-4 passed in ~2.5s
-```
+`npm run verify` runs ESLint, the Vitest suite and a production build. GitHub Actions runs both suites on every push and pull request (`.github/workflows/ci.yml`).
 
----
+## Frontend (Vitest)
 
-### 1.3 Dependency Consistency & Vulnerability Audits
+| File | Covers |
+|---|---|
+| `crypto/crypto.test.js` | Same password and salt give the same proof; private key wrap and recovery; local public key; non-extractable session key |
+| `crypto/passwordChange.test.js` | New password opens the same keypair, old one does not; wrong current password |
+| `crypto/rotation.test.js` | Owner and remaining reader decrypt after re-encryption; old key fails |
+| `services/keyPins.test.js` | Fingerprint format; new, matching and changed keys; unusable storage |
+| `services/fileService.test.js` | Uploads stay multipart |
+| `api/client.test.js` | Expired token locks the vault; failed sign-in does not |
+| `utils/idleTimer.test.js` | Lock after inactivity, reset on input, lock after sleep |
+| `utils/activity.test.js` | Activity sentences |
 
-```powershell
-# Check Python environment dependencies for missing or conflicting packages
-cd backend-integration
-.\.venv\Scripts\python.exe -m pip check
+## Backend (pytest)
 
-# Audit Node.js packages for known Common Vulnerabilities and Exposures (CVEs)
-cd ..
-npm audit
-```
+`tests/test_api.py` runs against a temporary SQLite database.
 
----
+- Salt persistence, repeated and mixed-case sign-in, wrong proof
+- Production refuses weak signing keys
+- Upload, list, download, delete, and UTC timestamps
+- Oversized uploads are refused early, and a rejected file leaves nothing behind
+- Share, shared-with-me, owner-only routes, revoke
+- Re-encryption: revoked user blocked, others receive the new envelope, incomplete or duplicated lists rejected
+- Rate limiting and the sliding window
+- Tokens stop working when the password changes or the account is gone
+- Password change
+- Activity feed visibility
+- Hashes created by the earlier password library still verify
 
-## 2. Automated Test Matrix & Invariant Coverage
+## Not covered
 
-| Test File | Test Case | Target Invariant / Boundary | Status |
-|---|---|---|:---:|
-| `src/crypto/crypto.test.js` | `reproduces auth proof with same password & salt` | Verifies PBKDF2 (600k iter) and HKDF produce deterministic `authProof` | `PASS` |
-| `src/crypto/crypto.test.js` | `can wrap and recover a private key` | Verifies RSA private key AES-GCM wrapping and unwrapping with `wrapKey` | `PASS` |
-| `src/services/fileService.test.js` | `preserves FormData boundary during upload` | Verifies Axios does not mutate binary `FormData` multipart payloads to JSON | `PASS` |
-| `backend-integration/tests/test_api.py` | `test_registration_salt_survives_and_login_returns_real_jwt` | Verifies exact client salt persistence across logout and repeat logins | `PASS` |
-| `backend-integration/tests/test_api.py` | `test_auth_me_and_wrong_proof_behavior` | Verifies `/auth/me` identity and rejects invalid authentication proofs with `401` | `PASS` |
-| `backend-integration/tests/test_api.py` | `test_encrypted_file_lifecycle_and_sharing` | Verifies upload, encrypted download, key wrapping, sharing, and revocation | `PASS` |
-| `backend-integration/tests/test_api.py` | `test_production_secret_guard` | Verifies backend crashes on startup if `SECRET_KEY` is short or default in prod | `PASS` |
+- No automated browser tests. Check the interface by following the [demo guide](DEMO_GUIDE.md).
+- PostgreSQL is not tested; the suite uses SQLite.
+- No load testing.
 
----
+## Before submitting
 
-## 3. Manual Release Audit Checklist
-
-Before cutting a release or presenting to evaluators:
-
-- [ ] **Desktop & Mobile Responsiveness:** Landing page, auth forms, and vault dashboard adapt smoothly across breakpoints (320px to 1920px).
-- [ ] **Guided Demo Health:** `/demo` routes directly and executes all 5 chapters with clean state resets on refresh.
-- [ ] **Incognito Isolation:** Testing multi-user sharing with two separate accounts in normal and incognito windows works without session bleed.
-- [ ] **File Integrity Rejection:** Altering one byte of ciphertext causes the Web Crypto decryption operation to reject the payload safely.
-- [ ] **Ephemeral Session Invariant:** Refreshing the dashboard clears the unwrapped private key and redirects to login.
-- [ ] **Zero Credential Leaks:** Git commit logs and tracking trees contain zero API keys, secrets, or plaintext credentials.
+1. Both suites pass.
+2. `npm audit` and `pip check` are clean.
+3. Run the live demo once from an empty database.
