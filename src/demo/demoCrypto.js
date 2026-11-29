@@ -18,10 +18,29 @@ import {
 const PREVIEW_BYTES = 200
 
 /** Derives the login proof and the wrap key from a password and a fresh salt. */
-export async function deriveDemoKeys(password) {
+export async function deriveDemoKeys(password, iterations) {
   const salt = generateSalt()
-  const { authProofB64, wrapKey } = await deriveAuthAndWrapKeys(password, salt)
+  const { authProofB64, wrapKey } = await deriveAuthAndWrapKeys(password, salt, { iterations })
   return { saltB64: bufferToBase64(salt), authProofB64, wrapKeyExtractable: wrapKey.extractable }
+}
+
+/** The first bytes of a buffer as spaced hex, for showing on screen. */
+export function hexPreview(bytes, length = 32) {
+  return Array.from(new Uint8Array(bytes).slice(0, length), (byte) => byte.toString(16).padStart(2, '0')).join(' ')
+}
+
+/** Encrypts a short sample text and returns what each side would hold. */
+export async function encryptSample(name, text, ownerPublicKey) {
+  const fileKey = await generateFileKey()
+  const encrypted = await encryptFile(new File([text], name, { type: 'text/plain' }), fileKey)
+  const rawKey = await crypto.subtle.exportKey('raw', fileKey)
+  return {
+    keyHex: hexPreview(rawKey, 16).replaceAll(' ', ''),
+    cipherHex: hexPreview(encrypted.ciphertext),
+    encryptedMetadataB64: encrypted.encryptedMetadataB64,
+    wrappedKeyB64: await wrapFileKey(fileKey, ownerPublicKey),
+    storageName: `${crypto.randomUUID()}.enc`,
+  }
 }
 
 /** Encrypts a file for a new demo owner. */

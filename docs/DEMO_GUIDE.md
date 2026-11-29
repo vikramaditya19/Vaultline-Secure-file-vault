@@ -15,7 +15,7 @@ Do not refresh the page during the demo. Keys live in memory, so a refresh signs
 
 ## 1. Walkthrough page (2 minutes)
 
-Open `/demo`. Every step runs the real cryptography in the browser on sample data and needs no backend. The six steps are Keys, Encrypt, Storage, Share, Tamper and Audit. Show Keys and Tamper if time is short.
+Open `/demo`. It runs the real cryptography in the browser on sample data and needs no backend. Its six steps are Your Password, Lock a File, What Gets Stored, Share It, Try to Break It and Who Sees What. The coloured bar at the top of each step says what to press. Show Lock a File and Try to Break It if time is short.
 
 ## 2. The password never leaves (2 minutes)
 

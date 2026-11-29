@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deriveDemoKeys, encryptDemoFile, openDemoFile, shareDemoFile } from './demoCrypto'
+import { generateUserKeyPair } from '../crypto/keyManagement'
+import { deriveDemoKeys, encryptDemoFile, encryptSample, openDemoFile, shareDemoFile } from './demoCrypto'
 
 const sample = () => new File(['Quarterly plan: ship the vault.'], 'plan.txt', { type: 'text/plain' })
 
@@ -11,6 +12,16 @@ describe('demo operations', () => {
     expect(first.authProofB64).toHaveLength(44)
     expect(first.authProofB64).not.toBe(second.authProofB64)
     expect(first.wrapKeyExtractable).toBe(false)
+  })
+
+  it('encrypts a landing page sample without leaving the text readable', async () => {
+    const { publicKey } = await generateUserKeyPair()
+    const sample = await encryptSample('notes.txt', 'Quarterly plan', publicKey)
+
+    expect(sample.keyHex).toMatch(/^[0-9a-f]{32}$/)
+    expect(sample.cipherHex.split(' ')).toHaveLength(32)
+    expect(sample.wrappedKeyB64).toHaveLength(512)
+    expect(sample.storageName).toMatch(/\.enc$/)
   })
 
   it('encrypts, shares and opens a file', async () => {

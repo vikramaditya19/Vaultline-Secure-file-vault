@@ -26,7 +26,7 @@ const PBKDF2_ITERATIONS = 600_000
  * material is never used directly for encryption or sent anywhere —
  * it only ever feeds into deriveAuthAndWrapKeys() below.
  */
-async function deriveMasterKeyMaterial(password, salt) {
+async function deriveMasterKeyMaterial(password, salt, iterations) {
   const passwordKey = await crypto.subtle.importKey(
     'raw',
     stringToBytes(password),
@@ -39,7 +39,7 @@ async function deriveMasterKeyMaterial(password, salt) {
     {
       name: 'PBKDF2',
       salt,
-      iterations: PBKDF2_ITERATIONS,
+      iterations,
       hash: 'SHA-256',
     },
     passwordKey,
@@ -70,6 +70,8 @@ async function deriveSubkeyBits(masterKeyMaterial, info) {
 }
 
 /**
+ * `iterations` is only changed by the demo page; accounts use the default.
+ *
  * Main entry point. Given a password and the user's salt (fetched from
  * the backend, or freshly generated at registration), returns:
  *
@@ -77,8 +79,8 @@ async function deriveSubkeyBits(masterKeyMaterial, info) {
  *   - wrapKey: a non-extractable AES-GCM CryptoKey, used to
  *     wrap/unwrap the user's private key. Kept in memory only.
  */
-export async function deriveAuthAndWrapKeys(password, salt) {
-  const masterKeyMaterial = await deriveMasterKeyMaterial(password, salt)
+export async function deriveAuthAndWrapKeys(password, salt, { iterations = PBKDF2_ITERATIONS } = {}) {
+  const masterKeyMaterial = await deriveMasterKeyMaterial(password, salt, iterations)
 
   const authBits = await deriveSubkeyBits(masterKeyMaterial, 'vaultline-auth-v1')
   const wrapBits = await deriveSubkeyBits(masterKeyMaterial, 'vaultline-wrap-v1')

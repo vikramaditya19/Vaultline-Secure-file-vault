@@ -16,9 +16,10 @@ This changelog records meaningful product and security changes. Historical imple
 
 ### Interface
 
-- Landing page cut to one screen; floating background decoration removed.
-- Demo rebuilt as six plain steps. Key derivation and sharing, previously simulated, now run real cryptography.
-- Quieter dashboard, settings, sign-in and navigation.
+- Layout fixes for phones, tablets and short laptop screens: navigation, file lists, share list, demo header, tabs and scrolling.
+- The homepage uses plain wording, follows its navigation order and switches to the server's view once a sample is locked.
+- The demo now guides first-time visitors: plain wording, one clear action per step, progress ticks, and no step that depends on remembering to finish an earlier one.
+- The landing page sandbox and the demo's key derivation and sharing, previously simulated, now run real cryptography.
 
 ### Report
 
