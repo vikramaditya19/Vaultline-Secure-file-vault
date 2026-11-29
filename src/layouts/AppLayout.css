@@ -1,5 +1,5 @@
 :root {
-  --content-max-width: clamp(1200px, 88vw, 1800px);
+  --content-max-width: 1600px;
 }
 
 .app-layout {
