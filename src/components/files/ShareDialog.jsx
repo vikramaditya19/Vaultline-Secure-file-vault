@@ -56,8 +56,9 @@ export function ShareDialog({ file, onShared }) {
       })
       const recipientPublicKey = await importPublicKey(publicKeyB64)
 
-      // 2. Recover this file's DEK using the owner's own private key.
-      const raw = await fileService.download({ userId: user.id, fileId: file.id })
+      // 2. Recover this file's DEK using the owner's own private key. The detail
+      //    endpoint carries the envelope, so the file itself is not downloaded.
+      const raw = await fileService.getDetail({ fileId: file.id })
       const dek = await unwrapFileKey(raw.wrappedKeyB64, privateKey)
 
       // 3. Re-wrap the SAME DEK for the recipient. No file bytes move.
