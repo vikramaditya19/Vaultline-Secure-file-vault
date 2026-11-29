@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
-import { authService } from '../services'
 import { base64ToBuffer } from '../crypto/cryptoUtils'
+import { exportPublicKey } from '../crypto/keyManagement'
 import './SettingsPage.css'
 
 async function fingerprintFromPublicKey(publicKeyB64) {
@@ -12,14 +12,14 @@ async function fingerprintFromPublicKey(publicKeyB64) {
 }
 
 export function SettingsPage() {
-  const { user } = useAuth()
+  const { user, publicKey } = useAuth()
   const [fingerprint, setFingerprint] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     async function load() {
       try {
-        const { publicKeyB64 } = await authService.lookupPublicKey({ email: user.email })
+        const publicKeyB64 = await exportPublicKey(publicKey)
         const fp = await fingerprintFromPublicKey(publicKeyB64)
         if (!cancelled) setFingerprint(fp)
       } catch {
@@ -30,7 +30,7 @@ export function SettingsPage() {
     return () => {
       cancelled = true
     }
-  }, [user.email])
+  }, [publicKey])
 
   return (
     <div className="settings-page">

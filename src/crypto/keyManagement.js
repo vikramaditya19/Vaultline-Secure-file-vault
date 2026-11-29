@@ -52,8 +52,29 @@ export async function wrapPrivateKey(privateKey, wrapKey) {
   return bufferToBase64(packIvAndData(iv, encrypted))
 }
 
+/**
+ * Rebuilds the public half of a keypair from the private key. The browser uses
+ * this for the owner's own envelopes, so a server that lies about public keys
+ * cannot get a file key wrapped for itself during upload.
+ */
+export async function derivePublicKey(privateKey) {
+  const { kty, n, e, alg } = await crypto.subtle.exportKey('jwk', privateKey)
+  return crypto.subtle.importKey('jwk', { kty, n, e, alg }, RSA_OAEP_PARAMS, true, ['wrapKey'])
+}
+
+/**
+ * Unlocks a stored private key for a session. The returned private key is
+ * non-extractable: page scripts can use it but cannot read it back out.
+ */
+export async function openKeyPair(wrappedPrivateKeyB64, wrapKey) {
+  const extractableKey = await unwrapPrivateKey(wrappedPrivateKeyB64, wrapKey)
+  const publicKey = await derivePublicKey(extractableKey)
+  const privateKey = await unwrapPrivateKey(wrappedPrivateKeyB64, wrapKey, { extractable: false })
+  return { privateKey, publicKey }
+}
+
 /** Reverses wrapPrivateKey — requires the same wrapKey, derived from the correct password. */
-export async function unwrapPrivateKey(wrappedPrivateKeyB64, wrapKey) {
+export async function unwrapPrivateKey(wrappedPrivateKeyB64, wrapKey, { extractable = true } = {}) {
   const packed = base64ToBuffer(wrappedPrivateKeyB64)
   const { iv, data } = unpackIvAndData(packed)
   const pkcs8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, wrapKey, data)
@@ -61,7 +82,7 @@ export async function unwrapPrivateKey(wrappedPrivateKeyB64, wrapKey) {
     'pkcs8',
     pkcs8,
     RSA_OAEP_PARAMS,
-    true,
+    extractable,
     ['unwrapKey']
   )
 }

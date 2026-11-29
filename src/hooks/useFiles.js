@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from './useAuth'
-import { fileService, authService } from '../services'
+import { fileService } from '../services'
 import {
   generateFileKey,
   encryptFile,
@@ -9,7 +9,6 @@ import {
   unwrapFileKey,
   wrapFileKey,
 } from '../crypto'
-import { importPublicKey } from '../crypto/keyManagement'
 
 /**
  * Loads the current user's file list, decrypting each file's metadata
@@ -19,7 +18,7 @@ import { importPublicKey } from '../crypto/keyManagement'
  * a component can render.
  */
 export function useFiles() {
-  const { user, privateKey } = useAuth()
+  const { user, privateKey, publicKey } = useAuth()
   const [files, setFiles] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -61,10 +60,9 @@ export function useFiles() {
       const dek = await generateFileKey()
       const { ciphertext, encryptedMetadataB64, sizeBytes } = await encryptFile(browserFile, dek)
 
-      // Owner needs their own public key to wrap the DEK for themself too.
-      const { publicKeyB64 } = await authService.lookupPublicKey({ email: user.email })
-      const ownerPublicKey = await importPublicKey(publicKeyB64)
-      const wrappedKeyB64 = await wrapFileKey(dek, ownerPublicKey)
+      // The owner's envelope uses the key held in this session, never one
+      // fetched from the server.
+      const wrappedKeyB64 = await wrapFileKey(dek, publicKey)
 
       onProgress?.('uploading')
       const uploaded = await fileService.upload({
@@ -78,7 +76,7 @@ export function useFiles() {
       await refresh()
       return uploaded
     },
-    [user, privateKey, refresh]
+    [user, privateKey, publicKey, refresh]
   )
 
   const downloadFile = useCallback(

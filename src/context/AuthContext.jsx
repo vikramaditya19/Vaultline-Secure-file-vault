@@ -1,12 +1,14 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { authService } from '../services'
-import { registerAuthTokenGetter } from '../api/client'
+import { registerAuthTokenGetter, registerUnauthorizedHandler } from '../api/client'
+import { ModalContext } from './ModalContext'
+import { ToastContext } from './ToastContext'
 import {
   deriveAuthAndWrapKeys,
   generateUserKeyPair,
   exportPublicKey,
   wrapPrivateKey,
-  unwrapPrivateKey,
+  openKeyPair,
   base64ToBuffer,
   bufferToBase64,
   generateSalt,
@@ -16,25 +18,40 @@ export const AuthContext = createContext(null)
 
 /**
  * Session shape kept in memory:
- *   user           -> { id, email }
- *   token          -> auth token attached to API requests
- *   privateKey     -> unwrapped CryptoKey, NEVER persisted to disk/localStorage
+ *   user                  -> { id, email }
+ *   token                 -> auth token attached to API requests
+ *   privateKey            -> non-extractable CryptoKey, NEVER persisted
+ *   publicKey             -> derived from the private key in this browser
+ *   wrappedPrivateKeyB64  -> the encrypted private key as stored on the server
  *
  * Deliberate tradeoff: refreshing the page loses the unwrapped private key,
- * which means the session ends and the user re-enters their password. This
- * is the same tradeoff real E2EE apps make (e.g. Proton Mail's "lock" on
- * refresh) — persisting an unwrapped private key anywhere durable would
- * mean plaintext-equivalent key material sitting on disk.
+ * which means the session ends and the user re-enters their password.
+ * Persisting an unwrapped private key anywhere durable would mean
+ * plaintext-equivalent key material sitting on disk.
  */
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(null)
-  const [privateKey, setPrivateKey] = useState(null)
+  const [session, setSession] = useState(null)
   const [isInitializing, setIsInitializing] = useState(false)
+  const { closeModal } = useContext(ModalContext)
+  const { info } = useContext(ToastContext)
+
+  const token = session?.token ?? null
+
+  const endSession = useCallback(() => {
+    closeModal()
+    setSession(null)
+  }, [closeModal])
 
   useEffect(() => {
     registerAuthTokenGetter(() => token)
   }, [token])
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      endSession()
+      info('Your session ended. Sign in again to unlock the vault.')
+    })
+  }, [endSession, info])
 
   const register = useCallback(async (email, password) => {
     setIsInitializing(true)
@@ -56,9 +73,8 @@ export function AuthProvider({ children }) {
         saltB64: bufferToBase64(salt),
       })
 
-      setUser(result.user)
-      setToken(result.token)
-      setPrivateKey(keyPair.privateKey)
+      const keys = await openKeyPair(wrappedPrivateKeyB64, wrapKey)
+      setSession({ user: result.user, token: result.token, wrappedPrivateKeyB64, ...keys })
       return result.user
     } finally {
       setIsInitializing(false)
@@ -73,11 +89,10 @@ export function AuthProvider({ children }) {
       const { authProofB64, wrapKey } = await deriveAuthAndWrapKeys(password, salt)
 
       const result = await authService.login({ email, authProofB64 })
-      const recoveredPrivateKey = await unwrapPrivateKey(result.wrappedPrivateKeyB64, wrapKey)
+      const { wrappedPrivateKeyB64 } = result
+      const keys = await openKeyPair(wrappedPrivateKeyB64, wrapKey)
 
-      setUser(result.user)
-      setToken(result.token)
-      setPrivateKey(recoveredPrivateKey)
+      setSession({ user: result.user, token: result.token, wrappedPrivateKeyB64, ...keys })
       return result.user
     } finally {
       setIsInitializing(false)
@@ -85,24 +100,29 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
-    await authService.logout()
-    setUser(null)
-    setToken(null)
-    setPrivateKey(null)
-  }, [])
+    try {
+      await authService.logout()
+    } catch {
+      // The server only acknowledges logout. Keys must be dropped even if it
+      // is unreachable or the token has already expired.
+    } finally {
+      endSession()
+    }
+  }, [endSession])
 
   const value = useMemo(
     () => ({
-      user,
+      user: session?.user ?? null,
       token,
-      privateKey,
-      isAuthenticated: Boolean(user && token && privateKey),
+      privateKey: session?.privateKey ?? null,
+      publicKey: session?.publicKey ?? null,
+      isAuthenticated: Boolean(session),
       isInitializing,
       register,
       login,
       logout,
     }),
-    [user, token, privateKey, isInitializing, register, login, logout]
+    [session, token, isInitializing, register, login, logout]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
