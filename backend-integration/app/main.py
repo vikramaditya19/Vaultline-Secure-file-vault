@@ -29,6 +29,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Room for the encrypted metadata, envelopes and multipart framing around a file.
+FORM_OVERHEAD = 1024 * 1024
+
+
+# Registered before CORS so that CORS headers are added to this response too.
+@app.middleware("http")
+async def refuse_oversized_requests(request: Request, call_next):
+    """Turn away a request whose declared length is too large before reading it.
+
+    The form parser buffers a whole upload before the route runs, so this is the
+    only early check. Requests without a length are caught by the route instead.
+    """
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > settings.MAX_FILE_SIZE + FORM_OVERHEAD:
+        return JSONResponse(status_code=413, content={"detail": "Request is too large."})
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,

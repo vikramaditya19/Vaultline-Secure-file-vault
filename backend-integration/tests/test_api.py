@@ -345,3 +345,12 @@ def test_rotation_must_cover_every_remaining_recipient():
 
         assert set(settings.UPLOAD_DIR.iterdir()) == stored
         assert client.get(f"/api/files/{file_id}/download", headers=friend).content == b"encrypted bytes"
+
+
+def test_request_with_an_oversized_declared_length_is_refused_early(monkeypatch):
+    monkeypatch.setattr(settings, "MAX_FILE_SIZE", 1000)
+    with TestClient(app) as client:
+        # No token: a 413 rather than 401 shows the request never reached the route.
+        response = client.post("/api/files/upload", content=b"x" * 2_000_000)
+        assert response.status_code == 413
+        assert response.json()["detail"] == "Request is too large."
