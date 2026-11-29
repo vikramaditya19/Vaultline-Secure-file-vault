@@ -259,7 +259,7 @@ class Report:
             anchor = table.Cell(row, column).Range
             anchor.Collapse(1)
             shape = self.doc.InlineShapes.AddPicture(str(path), False, True, anchor)
-            shape.Width, shape.Height = width, width * 552 / 800
+            shape.Width, shape.Height = width, width * shape.Height / shape.Width
             shape.Line.Visible = True
             shape.Line.ForeColor.RGB = 0xBBBBBB
             self.figures += 1

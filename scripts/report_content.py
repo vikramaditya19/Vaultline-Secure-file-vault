@@ -93,7 +93,8 @@ FEATURES = [
     ["Sharing", "Per-recipient RSA-OAEP envelopes with fingerprint verification"],
     ["Revocation", "Removes access; can re-encrypt the file for everyone who keeps it"],
     ["Account security", "Password change, activity log, idle lock, rate limiting"],
-    ["Demonstration", "A six-step page that runs the real cryptography with no server"],
+    ["Demonstration", "A guided six-step page that runs the real cryptography with no server"],
+    ["Homepage sample", "Encrypts a sample in the browser and shows what the server would receive"],
 ]
 
 # ---------------------------------------------------------------- 2. analysis
@@ -260,7 +261,8 @@ ATTRIBUTES = [
     ["Maintainability", "Separate interface, session, cryptography, service, route and model layers; automated "
                         "tests run in continuous integration."],
     ["Portability", "Runs on Windows, macOS or Linux; SQLite or PostgreSQL by configuration."],
-    ["Usability", "Errors are explained in plain language; destructive actions ask for confirmation."],
+    ["Usability", "Plain-language errors, a confirmation before destructive actions, and a guided demonstration that "
+                  "works from phone to desktop widths."],
 ]
 
 
@@ -293,7 +295,8 @@ STORIES = [
     story("US-11", "Lock when away", "Medium", "registered user", "the vault to lock when I stop using it",
           "others cannot use my open session.", "After 15 idle minutes, sign-in is required."),
     story("US-12", "Understand the design", "Low", "visitor or evaluator", "to see each step run in my browser",
-          "I can judge the security claims.", "Derivation, encryption, sharing and tamper rejection run live."),
+          "I can judge the security claims.",
+          "Each step runs live and offers one clear next action."),
 ]
 
 # ---------------------------------------------------------------- 5. testing
@@ -318,8 +321,12 @@ DEFECTS = [
     ["Sharing downloaded the whole file", "Wasted bandwidth and memory", "Only the envelope is read"],
     ["Retry reloaded the page", "The user was signed out", "Only the request is retried"],
     ["Uploads read into server memory", "Large requests consumed memory", "Early size check and chunked copy"],
-    ["Demonstration simulated two steps", "It showed values that were not computed", "All steps now run for real"],
-    ["Demonstration buttons cut off on phones", "Next step could not be reached", "Layout replaced"],
+    ["Demonstration and homepage sample simulated steps", "Values shown were not computed", "Both now run for real"],
+    ["Pages broke on phones and tablets", "Names crushed, buttons off screen, words split",
+     "Layout rules fixed and checked by screen width"],
+    ["Later demonstration steps needed earlier ones", "A visitor reached a dead end",
+     "Each step prepares what it needs"],
+    ["Slow cryptography tests could time out", "A test failed at random on a busy machine", "Longer limit set"],
 ]
 
 SUITES = {
@@ -330,6 +337,7 @@ SUITES = {
     "crypto/passwordChange.test.js": "New password opens the same keys; wrong password refused",
     "crypto/rotation.test.js": "Re-encryption keeps readers and retires the old key",
     "demo/demoCrypto.test.js": "The demonstration's derivation, sharing and tamper steps",
+    "demo/demoGuide.test.js": "The demonstration's step guidance and file previews",
     "services/fileService.test.js": "Uploads stay multipart",
     "services/keyPins.test.js": "Fingerprints; new, matching and changed keys",
     "utils/activity.test.js": "Activity sentences",
@@ -346,16 +354,19 @@ PEER_SCENARIOS = [
                                                                           "download."],
     ["PT-04", "Revoke the second user.", "File disappears for them; owner can still open it."],
     ["PT-05", "Change the password and sign in again.", "Only the new password works."],
-    ["PT-06", "Run the demonstration's tamper step.", "The altered file is rejected."],
+    ["PT-06", "In the demonstration, open the file, then damage it and try again.",
+     "The first attempt opens; the second is refused."],
 ]
 
 # ---------------------------------------------------------------- screenshots
 
 SCREENSHOTS = [
-    ("landing", "Landing page"), ("sign-in", "Sign-in"), ("dashboard", "Dashboard"),
+    ("landing", "Homepage"), ("landing-sandbox", "Homepage sample: what the server receives"),
+    ("sign-in", "Sign-in"), ("dashboard", "Dashboard"),
     ("files", "Files and upload area"), ("file-details", "File details"),
     ("share", "Share window with the recipient's key fingerprint"), ("shared-with-me", "Recipient's shared files"),
     ("activity", "Activity log"), ("settings", "Settings: key fingerprint and password change"),
-    ("demo-keys", "Demonstration: key derivation"), ("demo-share", "Demonstration: sharing"),
+    ("demo-keys", "Demonstration: key derivation"), ("demo-encrypt", "Demonstration: locking a file"),
+    ("demo-share", "Demonstration: sharing"),
     ("demo-tamper", "Demonstration: tampered file rejected"),
 ]

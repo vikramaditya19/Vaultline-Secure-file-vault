@@ -18,7 +18,7 @@
     {"id": "ST-14", "title": "Change password", "steps": "Change the password in Settings, sign out, try the old then the new password, download a file.", "expected": "Old refused, new accepted, file opens.", "actual": "Old refused, new accepted, content matched.", "status": "Pass"},
     {"id": "ST-15", "title": "Activity log", "steps": "Open Activity.", "expected": "Sign-ins, the failed attempt, upload, share, revoke and password change are listed.", "actual": "All were listed.", "status": "Pass"},
     {"id": "ST-16", "title": "Delete with confirmation", "steps": "Click Delete, read the prompt, confirm.", "expected": "The file stays until confirmed, then disappears.", "actual": "Behaved as expected.", "status": "Pass"},
-    {"id": "ST-17", "title": "Detect tampering", "steps": "In the demo, decrypt, then flip one bit and decrypt.", "expected": "First succeeds, second is rejected.", "actual": "Second attempt rejected with OperationError.", "status": "Pass"},
+    {"id": "ST-17", "title": "Detect tampering", "steps": "In the demo, open the file, then damage one byte and open it again.", "expected": "First succeeds, second is rejected.", "actual": "Second attempt rejected with OperationError.", "status": "Pass"},
     {"id": "ST-18", "title": "Reload locks the vault", "steps": "While signed in, reload the page.", "expected": "Keys are gone and sign-in is required.", "actual": "Redirected to the sign-in page.", "status": "Pass"},
     {"id": "ST-19", "title": "Limit repeated attempts", "steps": "Request the salt for one email eleven times within a minute.", "expected": "The eleventh request is refused.", "actual": "HTTP 429, \"Try again in 60 seconds\".", "status": "Pass"}
   ]
