@@ -28,7 +28,8 @@ cd backend-integration; .\.venv\Scripts\python -m pytest tests -q
 | `utils/activity.test.js` | Activity sentences |
 | `utils/formatters.test.js` | Sizes, dates, relative times, initials, file extensions |
 | `utils/validators.test.js` | Email and password rules |
-| `demo/demoCrypto.test.js` | The demo page's derivation, sharing and tamper steps |
+| `demo/demoCrypto.test.js` | The demo page's derivation, sharing and tamper steps, and the homepage sample |
+| `demo/demoGuide.test.js` | What the demo asks the visitor to do next, and file previews |
 
 ## Backend (pytest)
 

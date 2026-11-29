@@ -8,7 +8,7 @@ Weeks 1 to 7 below record the mid-semester build as it stood then. Later changes
 |---|---|---|---|
 | **Vikramaditya** | `1024030315` | Frontend core, React component tree, Web Crypto envelope encryption primitives, mock service abstraction | [week1-2.md](1024030315-Vikramaditya/week1-2.md), [week3-4.md](1024030315-Vikramaditya/week3-4.md), [post-mortems](1024030315-Vikramaditya/INCIDENT_POSTMORTEMS.md) |
 | **Sukhansh Mittal** | `1024030318` | Backend foundation, FastAPI routing, SQLAlchemy models, Python 3.14 dependency triage, DB initialization scripts | [week1-2.md](1024030318-sukhanshmittal/week1-2.md), [week3-4.md](1024030318-sukhanshmittal/week3-4.md) |
-| **Ishjaap Singh** | `1024030327` | Full-stack integration, Auth defect diagnosis & repair, persistent JWT/Argon2 pipeline, Apple-inspired editorial UI redesign, in-website `/demo`, automated test suites & release documentation | [week1-2.md](1024030327-Ishjaap-Singh/week1-2.md) |
+| **Ishjaap Singh** | `1024030327` | Full-stack integration, Auth defect diagnosis & repair, persistent JWT/Argon2 pipeline, Apple-inspired editorial UI redesign, in-website `/demo`, automated test suites & release documentation | [week1-2.md](1024030327-Ishjaap-Singh/week1-2.md), [end-semester.md](1024030327-Ishjaap-Singh/end-semester.md) |
 
 ---
 
@@ -149,6 +149,25 @@ Weeks 1 to 7 below record the mid-semester build as it stood then. Later changes
   - Vite Production Build: `PASS` (dist generated cleanly)
   - Pytest Backend Integration Suite: `4 / 4 PASS`
   - Zero npm vulnerabilities, zero credential leaks.
+
+---
+
+## End-Semester Stage — 29 and 30 November 2026
+
+- **Objective:** Make the security claims hold up, add the missing account features and make the product clear to a first-time visitor.
+- **Added:** Key fingerprints, re-encryption on revoke, password change, activity log, idle lock, delete confirmation and continuous integration.
+- **Problems Encountered:**
+  - The owner's file key was locked with a public key returned by the server. It is now derived in the browser.
+  - Sign-out could leave keys in memory, sign-in had no rate limit, and uploads were read whole into memory. All three are fixed.
+  - Sharing downloaded the whole file, retrying a page signed the user out, and upload times ignored the time zone.
+  - Parts of the demo were simulated. Every step now runs real cryptography.
+  - Simplifying the interface removed too much of its character, so the original design was restored and only the breakages fixed.
+  - Layouts broke on phones and tablets, and first-time visitors hit dead ends in the demo.
+  - One slow test failed at random, and the live site could not open `/demo` directly.
+- **Still Open:** Hosting the server for the live site, peer test reports and naming deleted files in the activity log.
+- **Verification Evidence:** 68 front-end tests, 15 API tests, 19 browser system tests and both CI jobs passed on 30 November.
+
+Full account: [end-semester log](1024030327-Ishjaap-Singh/end-semester.md).
 
 ---
 

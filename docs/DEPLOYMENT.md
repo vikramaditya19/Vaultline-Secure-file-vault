@@ -36,6 +36,12 @@ cd backend-integration; alembic upgrade head
 
 Pick one method per database. Alembic cannot create tables the app already made.
 
+## The Vercel site
+
+[vaultline-secure-file-vault.vercel.app](https://vaultline-secure-file-vault.vercel.app) is built from `main` using `vercel.json`. It serves the front end, so the homepage and `/demo` work.
+
+The API is not reachable there: `/api` returns "Page not found", so accounts work only on a local run. Hosting it needs a persistent database and file storage, because the defaults write to local disk.
+
 ## Production outline
 
 - Build with `npm run build` and serve `dist/` as static files.

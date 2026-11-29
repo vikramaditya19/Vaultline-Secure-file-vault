@@ -2,6 +2,12 @@
 
 This changelog records meaningful product and security changes. Historical implementation notes are preserved in the [combined team journal](journals/COMBINED_TEAM_JOURNAL.md).
 
+## 2026-11-30 — Presentation polish
+
+- The live site opens `/demo` and other pages directly instead of showing "Page not found".
+- Project report restyled with a colour for each phase, including its diagrams.
+- Added the end-semester engineering log.
+
 ## 2026-11-29 — End-semester release
 
 ### Added

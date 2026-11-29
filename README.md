@@ -37,6 +37,8 @@ npm run dev
 
 Open <http://localhost:5173>. A walkthrough of the cryptography that needs no backend is at <http://localhost:5173/demo>. API docs are at <http://127.0.0.1:8000/docs>.
 
+The walkthrough is also online at <https://vaultline-secure-file-vault.vercel.app/demo>. Accounts need a local run, because the server is not hosted there.
+
 ## Test it
 
 ```powershell
