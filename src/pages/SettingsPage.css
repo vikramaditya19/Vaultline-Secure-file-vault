@@ -17,12 +17,6 @@
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
-  transition: all var(--transition-base);
-}
-
-.settings-section:hover {
-  border-color: var(--border-default);
-  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.08);
 }
 
 .settings-section__title {
@@ -56,11 +50,12 @@
 }
 
 .settings-note {
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
   font-size: 0.85rem;
   color: var(--text-muted);
-  line-height: 1.6;
-  background: rgba(59, 130, 246, 0.05);
-  padding: var(--space-3);
-  border-left: 3px solid var(--accent-primary);
-  border-radius: var(--radius-md);
+}
+
+.settings-note:last-child {
+  margin-bottom: 0;
 }

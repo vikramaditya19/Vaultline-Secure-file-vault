@@ -78,17 +78,4 @@
   .sidebar__brand { padding: 0; margin: 0 0 12px; }
   .sidebar__nav { flex-direction: row; overflow-x: auto; }
   .sidebar__link { white-space: nowrap; }
-  .sidebar__footer { display: none; }
-}
-
-.sidebar__footer {
-  margin-top: auto;
-  padding: var(--space-4) var(--space-2);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.sidebar__footer-text {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  line-height: 1.6;
 }

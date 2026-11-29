@@ -47,7 +47,7 @@ export function UploadDropzone({ onFilesSelected, disabled }) {
       />
       <div className="dropzone__icon" aria-hidden="true">↑</div>
       <p className="dropzone__title">Drop files to encrypt and upload</p>
-      <p className="dropzone__hint">or click to browse — encryption happens in your browser before anything uploads</p>
+      <p className="dropzone__hint">or click to browse</p>
     </div>
   )
 }

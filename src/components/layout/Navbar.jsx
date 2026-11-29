@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
-import { initialsFromEmail } from '../../utils/formatters'
 import './Navbar.css'
 
 export function Navbar({ title }) {
@@ -21,9 +20,6 @@ export function Navbar({ title }) {
         <h1 className="navbar__title">{title}</h1>
         <div className="navbar__user">
           <span className="navbar__email">{user?.email}</span>
-          <div className="navbar__avatar" aria-hidden="true">
-            {initialsFromEmail(user?.email)}
-          </div>
           <button type="button" className="navbar__logout" onClick={handleLogout}>
             Sign out
           </button>
