@@ -166,6 +166,28 @@ npm run build
 
 ---
 
+### 6. Service abstraction layer & mock backend decoupling
+
+**Problem:**
+- Developing the React frontend in parallel with backend endpoints meant pages could
+  easily become tightly coupled to in-memory fixtures or mock implementations.
+- If mock logic leaked into components (`LoginPage.jsx`, `FilesPage.jsx`, etc.), swapping
+  to the real FastAPI endpoints would require modifying dozens of React files and risking
+  subtle regressions.
+
+**Root cause:**
+- Direct coupling between UI presentation components and data-fetching transports.
+
+> [!TIP]
+> **Solution:** Engineered a strict 3-tier service abstraction layer:
+> 1. **Pages & Hooks (`useFiles`, `useAuth`)**: Only consume clean domain service functions (`fileService.uploadFile()`, `authService.login()`).
+> 2. **Service Facades (`src/services/`)**: Uniform interface delegating either to `mock/` or `apiClient.js` based on environment configuration (`VITE_USE_MOCK`).
+> 3. **Crypto Pipeline (`src/crypto/`)**: Standalone, framework-agnostic Web Crypto implementation that executes client-side before any network payload is constructed.
+>
+> Result: The entire backend integration swapped from mock to FastAPI without changing a single line in any page or UI component.
+
+---
+
 ## Stack Versions Used
 
 | Package | Version |
