@@ -322,6 +322,23 @@ DEFECTS = [
     ["Demonstration buttons cut off on phones", "Next step could not be reached", "Layout replaced"],
 ]
 
+SUITES = {
+    "api/client.test.js": "Expired tokens lock the vault",
+    "crypto/crypto.test.js": "Key derivation, key wrapping, file encryption, sharing, tamper rejection",
+    "crypto/cryptoUtils.test.js": "Random salts and IVs, packing and encoding",
+    "crypto/keyManagement.test.js": "Key pairs; wrong or damaged wrapped keys rejected",
+    "crypto/passwordChange.test.js": "New password opens the same keys; wrong password refused",
+    "crypto/rotation.test.js": "Re-encryption keeps readers and retires the old key",
+    "demo/demoCrypto.test.js": "The demonstration's derivation, sharing and tamper steps",
+    "services/fileService.test.js": "Uploads stay multipart",
+    "services/keyPins.test.js": "Fingerprints; new, matching and changed keys",
+    "utils/activity.test.js": "Activity sentences",
+    "utils/formatters.test.js": "Sizes, dates, initials and file extensions",
+    "utils/idleTimer.test.js": "Locking after inactivity and sleep",
+    "utils/validators.test.js": "Email and password rules",
+    "tests/test_api.py": "Accounts, files, sharing, authorization, rotation, activity and limits",
+}
+
 PEER_SCENARIOS = [
     ["PT-01", "Register two accounts and sign in to each.", "Both reach the dashboard."],
     ["PT-02", "Upload a file as the first user and download it.", "Same name and content."],

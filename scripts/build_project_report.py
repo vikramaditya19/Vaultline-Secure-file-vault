@@ -40,6 +40,8 @@ FONT = "Times New Roman"
 PAGE_WIDTH, PAGE_HEIGHT = 595.3, 841.9
 MARGIN_LEFT, MARGIN_RIGHT, MARGIN_TOP, MARGIN_BOTTOM = 72, 71.3, 50, 64
 BODY_WIDTH = PAGE_WIDTH - MARGIN_LEFT - MARGIN_RIGHT
+# Diagram text prints at about 7.5 point at this width.
+DIAGRAM_WIDTH = 396
 
 
 # ---------------------------------------------------------------- test results
@@ -156,7 +158,9 @@ class Report:
         return self.doc.Paragraphs(self.doc.Paragraphs.Count - 1).Range
 
     def body(self, text):
-        return self.p(text, align=JUSTIFY)
+        paragraph = self.p(text, align=JUSTIFY)
+        paragraph.ParagraphFormat.KeepWithNext = True
+        return paragraph
 
     def heading(self, number, title):
         """A numbered heading that the table of contents can point at."""
@@ -174,7 +178,7 @@ class Report:
 
     # -------------------------------------------------------- tables
 
-    def table(self, rows, widths, header=True, size=10.5, caption=None, label_column=False, keep=False, borders=True):
+    def table(self, rows, widths, header=True, size=10.5, caption=None, label_columns=(), keep=False, borders=True):
         if caption:
             self.tables += 1
             note = self.p(f"Table {self.tables}: {caption}", align=CENTER, size=11, bold=True, after=4)
@@ -206,9 +210,9 @@ class Report:
             head.HeadingFormat = True  # repeat on the next page
             head.Shading.BackgroundPatternColor = 0xE3E9F7  # light coral, stored blue-green-red
             head.Range.Font.Bold = True
-        if label_column:
-            for row in range(1, len(rows) + 1):
-                cell = table.Cell(row, 1)
+        for column in label_columns:
+            for row in range(2 if header else 1, len(rows) + 1):
+                cell = table.Cell(row, column)
                 cell.Range.Font.Bold = True
                 cell.Shading.BackgroundPatternColor = 0xEEF2F4
         if keep:
@@ -237,10 +241,36 @@ class Report:
             shape.Line.Weight = 0.75
         self.p(text, align=CENTER, size=11, bold=True, after=12)
 
-    def diagram(self, figures, name, caption, max_height=600):
-        path, width, height = figures[name]
-        scale = min(BODY_WIDTH / width, max_height / height)
-        self.picture(path, width * scale, height * scale, caption)
+    def diagram(self, figures, name, caption, width=DIAGRAM_WIDTH):
+        path, pixels_wide, pixels_high = figures[name]
+        self.picture(path, width, width * pixels_high / pixels_wide, caption)
+
+    def gallery(self, items, width=214):
+        """Screenshots two across, each with its caption below."""
+        rows = 2 * ((len(items) + 1) // 2)
+        table = self.doc.Tables.Add(self.doc.Paragraphs.Last.Range, rows, 2)
+        table.Borders.Enable = False
+        table.Rows.AllowBreakAcrossPages = False
+        table.Rows.Alignment = CENTER
+        table.Range.ParagraphFormat.Alignment = CENTER
+        table.Range.ParagraphFormat.SpaceAfter = 2
+        for index, (path, caption) in enumerate(items):
+            row, column = 2 * (index // 2) + 1, index % 2 + 1
+            anchor = table.Cell(row, column).Range
+            anchor.Collapse(1)
+            shape = self.doc.InlineShapes.AddPicture(str(path), False, True, anchor)
+            shape.Width, shape.Height = width, width * 552 / 800
+            shape.Line.Visible = True
+            shape.Line.ForeColor.RGB = 0xBBBBBB
+            self.figures += 1
+            shape.AlternativeText = f"Figure {self.figures}: {caption}"
+            note = table.Cell(row + 1, column).Range
+            note.Text = shape.AlternativeText
+            note.Font.Size, note.Font.Bold = 9, True
+            note.ParagraphFormat.SpaceAfter = 8
+        for row in range(1, rows, 2):
+            table.Rows(row).Range.ParagraphFormat.KeepWithNext = True
+        self.p("", after=4)
 
 
 def bookmark(number):
@@ -304,18 +334,18 @@ def selection_phase(r):
     r.page()
     r.heading("1.", "Project Selection Phase")
     r.heading("1.1", "Software Bid")
-    r.table(content.BID, [110, BODY_WIDTH - 110], header=False, label_column=True, caption="Project bid")
-    r.table([["Team member", "Roll number", "Responsibility"], *content.TEAM], [110, 85, BODY_WIDTH - 195],
-            caption="Team", keep=True)
-    r.table([["Feasibility", "Assessment"], *content.FEASIBILITY], [90, BODY_WIDTH - 90], caption="Feasibility study",
-            keep=True)
-    r.table([["Risk", "Effect", "Response"], *content.RISKS], [140, 130, BODY_WIDTH - 270], caption="Risk analysis",
-            keep=True)
-    r.page()
+    r.table(content.BID, [100, BODY_WIDTH - 100], header=False, label_columns=(1,), size=9.5, caption="Project bid")
+    r.table([["Team member", "Roll number", "Responsibility"], *content.TEAM], [100, 75, BODY_WIDTH - 175],
+            size=9.5, caption="Team", keep=True)
+    r.table([["Feasibility", "Assessment"], *content.FEASIBILITY], [90, BODY_WIDTH - 90], size=9.5,
+            caption="Feasibility study", keep=True)
+    r.table([["Risk", "Effect", "Response"], *content.RISKS], [140, 130, BODY_WIDTH - 270], size=9.5,
+            caption="Risk analysis", keep=True)
     r.heading("1.2", "Project Overview")
     for paragraph in content.OVERVIEW:
         r.body(paragraph)
-    r.table([["Feature", "Summary"], *content.FEATURES], [130, BODY_WIDTH - 130], caption="Main features")
+    r.table([["Feature", "Summary"], *content.FEATURES], [130, BODY_WIDTH - 130], size=9.5, caption="Main features",
+            keep=True)
 
 
 def analysis_phase(r, figures):
@@ -325,103 +355,101 @@ def analysis_phase(r, figures):
     r.body("Three actors use the system: a visitor, a registered user, and a file owner, who is a registered user "
            "acting on files they uploaded. A recipient is a registered user reading a shared file.")
     r.heading("2.1.1", "Use-Case Diagrams")
-    r.diagram(figures, "use_case_system", "Use-case diagram of the whole system", 300)
-    r.diagram(figures, "use_case_sharing", "Use-case diagram for sharing and access control", 270)
-    r.page()
+    r.diagram(figures, "use_case_system", "Use-case diagram of the whole system", 360)
+    r.diagram(figures, "use_case_sharing", "Use-case diagram for sharing and access control", 360)
     r.heading("2.1.2", "Use Case Templates")
     for template in content.USE_CASES:
-        r.table(template, [95, BODY_WIDTH - 95], header=False, label_column=True, size=10, keep=True,
-                caption=f"{template[0][1]} {template[1][1]}")
+        # The identifier and name form the heading row.
+        rows = [[template[0][1], template[1][1]], *template[2:]]
+        r.table(rows, [95, BODY_WIDTH - 95], label_columns=(1,), size=9, keep=True)
 
-    r.page()
     r.heading("2.2", "Activity Diagram and Swimlane Diagrams")
     r.body("The activity diagrams show the decisions made while uploading and signing in. The swimlane diagrams show "
            "which party performs each step of sharing and of a password change.")
-    r.diagram(figures, "activity_upload", "Activity diagram: uploading a file", 520)
-    r.page()
-    r.diagram(figures, "activity_sign_in", "Activity diagram: signing in", 330)
-    r.diagram(figures, "swimlane_sharing", "Swimlane diagram: sharing a file", 330)
-    r.page()
+    r.diagram(figures, "activity_upload", "Activity diagram: uploading a file", 370)
+    r.diagram(figures, "activity_sign_in", "Activity diagram: signing in", 370)
+    r.diagram(figures, "swimlane_sharing", "Swimlane diagram: sharing a file")
     r.diagram(figures, "swimlane_password", "Swimlane diagram: changing the password")
 
-    r.page()
     r.heading("2.3", "Data Flow Diagrams (DFDs)")
     r.body("Circles are processes, rectangles are external entities and open rectangles are data stores. Level 0 "
            "treats the system as one process, Level 1 splits it into four, and Level 2 expands file management and "
            "sharing.")
     r.heading("2.3.1", "DFD Level 0")
     r.diagram(figures, "dfd_context", "DFD Level 0 (context diagram)")
-    r.page()
     r.heading("2.3.2", "DFD Level 1")
     r.diagram(figures, "dfd_level1", "DFD Level 1")
-    r.page()
     r.heading("2.3.3", "DFD Level 2")
-    r.diagram(figures, "dfd_level2_files", "DFD Level 2: process 2, manage files", 320)
-    r.diagram(figures, "dfd_level2_sharing", "DFD Level 2: process 3, share files", 320)
+    r.diagram(figures, "dfd_level2_files", "DFD Level 2: process 2, manage files")
+    r.diagram(figures, "dfd_level2_sharing", "DFD Level 2: process 3, share files")
 
 
 def requirements(r):
     width = BODY_WIDTH
-    r.page()
     r.heading("2.4", "Software Requirement Specification in IEEE Format")
 
     def section(text):
-        r.p(text, bold=True, after=5).ParagraphFormat.KeepWithNext = True
+        r.p(text, bold=True, size=11, after=3).ParagraphFormat.KeepWithNext = True
+
+    def body(text):
+        r.p(text, align=JUSTIFY, size=10.5, after=5)
+
+    def table(rows, widths, **options):
+        r.table(rows, widths, size=9, **options)
 
     section("1. Introduction")
     section("1.1 Purpose")
-    r.body("This specification states what Vaultline must do and the qualities it must have. It is written for the "
-           "development team, the course faculty and anyone evaluating or extending the system.")
+    body("This specification states what Vaultline must do and the qualities it must have. It is written for the "
+         "development team, the course faculty and anyone evaluating or extending the system.")
     section("1.2 Scope")
-    r.body("Vaultline stores files for registered users so that the server cannot read them, and lets owners share, "
-           "revoke and delete those files. It does not recover forgotten passwords, edit files, or guarantee "
-           "protection against a server that sends altered application code.")
+    body("Vaultline stores files for registered users so that the server cannot read them, and lets owners share, "
+         "revoke and delete those files. It does not recover forgotten passwords, edit files, or guarantee "
+         "protection against a server that sends altered application code.")
     section("1.3 Definitions")
-    r.table([["Term", "Meaning"], *content.SRS_DEFINITIONS], [100, width - 100])
+    table([["Term", "Meaning"], *content.SRS_DEFINITIONS], [100, width - 100])
     section("1.4 References")
-    r.bullets(content.SRS_REFERENCES)
+    r.p("\v".join(content.SRS_REFERENCES), align=LEFT, size=10.5, after=5)
     section("1.5 Overview")
-    r.body("Section 2 describes the product and its users. Section 3 lists interface, functional, performance and "
-           "quality requirements.")
+    body("Section 2 describes the product and its users. Section 3 lists interface, functional, performance and "
+         "quality requirements.")
     section("2. Overall Description")
     section("2.1 Product perspective")
-    r.body("Vaultline is a self-contained web application: a browser client that performs all encryption, an HTTP "
-           "API, a relational database and a folder of ciphertext files.")
+    body("Vaultline is a self-contained web application: a browser client that performs all encryption, an HTTP "
+         "API, a relational database and a folder of ciphertext files.")
     section("2.2 Product functions")
-    r.bullets(["Create accounts and authenticate users.", "Encrypt, upload, list, download and delete files.",
-               "Share files, verify recipient keys, revoke access and re-encrypt.",
-               "Change passwords, record activity, lock idle sessions and limit repeated attempts.",
-               "Demonstrate the cryptography without a server."])
+    body("Account creation and sign-in; encrypted upload, listing, download and deletion; sharing, key verification, "
+         "revocation and re-encryption; password change, activity records, idle locking and attempt limits; and a "
+         "demonstration of the cryptography that needs no server.")
     section("2.3 User characteristics")
-    r.table([["User class", "Description"], *content.USER_CLASSES], [100, width - 100], keep=True)
+    table([["User class", "Description"], *content.USER_CLASSES], [100, width - 100], keep=True)
     section("2.4 Constraints")
-    r.bullets(["Cryptography must use the browser's Web Crypto API, available only over HTTPS or on localhost.",
-               "Whole files are held in memory, which limits file size to 100 MB.",
-               "Rate limit counters are kept in one server process."])
+    body("Cryptography uses the browser's Web Crypto API, available only over HTTPS or on localhost. Whole files are "
+         "held in memory, which limits file size to 100 MB. Rate limit counters are kept in one server process.")
     section("2.5 Assumptions and dependencies")
-    r.body("Users keep their passwords safe, their browsers are not compromised, and the server delivers the "
-           "application code unmodified.")
+    body("Users keep their passwords safe, their browsers are not compromised, and the server delivers the "
+         "application code unmodified.")
     section("3. Specific Requirements")
     section("3.1 External interface requirements")
-    r.table([["Interface", "Requirement"], *content.INTERFACES], [100, width - 100])
+    table([["Interface", "Requirement"], *content.INTERFACES], [100, width - 100])
     section("3.2 Functional requirements")
-    r.table([["ID", "Function", "Input", "Processing", "Output"], *content.FUNCTIONAL],
-            [42, 82, 80, width - 292, 88], size=9.5)
+    table([["ID", "Function", "Input", "Processing", "Output"], *content.FUNCTIONAL],
+          [40, 82, 80, width - 292, 90])
     section("3.3 Performance requirements")
-    r.table([["ID", "Requirement"], *content.PERFORMANCE], [60, width - 60], keep=True)
+    table([["ID", "Requirement"], *content.PERFORMANCE], [60, width - 60], keep=True)
     section("3.4 Design constraints")
-    r.body("The client is a React single-page application. The server is a FastAPI application using SQLAlchemy. "
-           "Passwords are never transmitted; AES-256-GCM and RSA-OAEP with a 3072-bit key are required.")
+    body("The client is a React single-page application. The server is a FastAPI application using SQLAlchemy. "
+         "Passwords are never transmitted; AES-256-GCM and RSA-OAEP with a 3072-bit key are required.")
     section("3.5 Software system attributes")
-    r.table([["Attribute", "Requirement"], *content.ATTRIBUTES], [100, width - 100])
+    table([["Attribute", "Requirement"], *content.ATTRIBUTES], [100, width - 100])
     section("3.6 Other requirements")
-    r.body("Source code, tests and documentation are maintained in one version-controlled repository.")
+    body("Source code, tests and documentation are maintained in one version-controlled repository.")
 
-    r.page()
     r.heading("2.5", "User Stories and Story Cards")
-    for card in content.STORIES:
-        table = r.table(card, [95, BODY_WIDTH - 95], header=True, label_column=True, size=10.5, keep=True)
-        table.Rows(1).Range.Font.Size = 11.5
+    cards = content.STORIES
+    for left, right in zip(cards[::2], cards[1::2]):
+        rows = [[*first, *second] for first, second in zip(left, right)]
+        half = BODY_WIDTH / 2
+        r.table(rows, [62, half - 62, 62, half - 62], label_columns=(1, 3), size=8.5, keep=True)
 
 
 def design_phase(r, figures):
@@ -431,28 +459,24 @@ def design_phase(r, figures):
     r.body("The first diagram shows the stored entities. A user owns files, each file has one share per recipient, "
            "and activity events belong to the user who can see them. The second shows the main browser modules and "
            "their dependencies; modules are shown as classes because the client is written with functions.")
-    r.diagram(figures, "class_domain", "Class diagram: domain model", 235)
-    r.diagram(figures, "class_client", "Class diagram: browser modules", 290)
+    r.diagram(figures, "class_domain", "Class diagram: domain model")
+    r.diagram(figures, "class_client", "Class diagram: browser modules")
 
-    r.page()
     r.heading("3.2", "Sequence Diagram")
-    r.diagram(figures, "sequence_register", "Sequence diagram: registration", 290)
-    r.diagram(figures, "sequence_sign_in", "Sequence diagram: sign-in with the stored salt", 290)
-    r.page()
-    r.diagram(figures, "sequence_sharing", "Sequence diagram: sharing and download", 320)
-    r.diagram(figures, "sequence_rotation", "Sequence diagram: revoke and re-encrypt", 320)
+    r.diagram(figures, "sequence_register", "Sequence diagram: registration")
+    r.diagram(figures, "sequence_sign_in", "Sequence diagram: sign-in with the stored salt")
+    r.diagram(figures, "sequence_sharing", "Sequence diagram: sharing and download")
+    r.diagram(figures, "sequence_rotation", "Sequence diagram: revoke and re-encrypt")
 
-    r.page()
     r.heading("3.3", "Collaboration Diagram")
     r.body("Collaboration diagrams show the same interactions organized around the objects that take part. Numbers "
            "give the order of the messages and arrows their direction.")
-    r.diagram(figures, "collaboration_upload", "Collaboration diagram: uploading a file", 290)
-    r.diagram(figures, "collaboration_sharing", "Collaboration diagram: sharing a file", 290)
+    r.diagram(figures, "collaboration_upload", "Collaboration diagram: uploading a file")
+    r.diagram(figures, "collaboration_sharing", "Collaboration diagram: sharing a file")
 
-    r.page()
     r.heading("3.4", "State Chart Diagrams")
-    r.diagram(figures, "state_file", "State chart: life of a file", 300)
-    r.diagram(figures, "state_session", "State chart: a user's session", 300)
+    r.diagram(figures, "state_file", "State chart: life of a file")
+    r.diagram(figures, "state_session", "State chart: a user's session")
 
 
 def implementation(r, figures):
@@ -461,23 +485,17 @@ def implementation(r, figures):
     r.heading("4.1", "Component Diagrams")
     r.body("All plaintext handling is confined to the browser's cryptography layer. On the server, every file route "
            "passes through one module that decides who may read or change a file.")
-    r.diagram(figures, "component_system", "Component diagram: the whole system", 270)
-    r.diagram(figures, "component_backend", "Component diagram: the server", 290)
+    r.diagram(figures, "component_system", "Component diagram: the whole system")
+    r.diagram(figures, "component_backend", "Component diagram: the server")
 
-    r.page()
     r.heading("4.2", "Deployment Diagrams")
     r.body("The first diagram is the arrangement used for development and demonstration. The second is a recommended "
            "production arrangement; it has not been set up by the team.")
-    r.diagram(figures, "deployment_local", "Deployment diagram: development and demonstration", 290)
-    r.diagram(figures, "deployment_production", "Deployment diagram: recommended production setup", 290)
+    r.diagram(figures, "deployment_local", "Deployment diagram: development and demonstration")
+    r.diagram(figures, "deployment_production", "Deployment diagram: recommended production setup")
 
-    r.page()
     r.heading("4.3", "Screenshots")
-    for index, (name, caption) in enumerate(content.SCREENSHOTS):
-        if index and index % 2 == 0:
-            r.page()
-        width = BODY_WIDTH - 20
-        r.picture(SCREENSHOTS / f"{name}.jpg", width, width * 552 / 800, caption, border=True)
+    r.gallery([(SCREENSHOTS / f"{name}.jpg", caption) for name, caption in content.SCREENSHOTS])
 
 
 def testing(r, tests, gates):
@@ -486,14 +504,12 @@ def testing(r, tests, gates):
     system_date = date.fromisoformat(system["date"]).strftime("%d %B %Y")
     today = date.today().strftime("%d %B %Y")
 
-    r.page()
     r.heading("5.", "Testing")
     r.heading("5.1", "Test Plan")
-    r.table(content.TEST_PLAN, [100, width - 100], header=False, label_column=True, caption="Test plan")
+    r.table(content.TEST_PLAN, [100, width - 100], header=False, label_columns=(1,), size=9.5, caption="Test plan")
     r.table([["Defect", "Effect", "Correction"], *content.DEFECTS], [160, 150, width - 310],
-            caption="Defects found and fixed in the end-semester review", size=10)
+            caption="Defects found and fixed in the end-semester review", size=9, keep=True)
 
-    r.page()
     r.heading("5.2", "Test Cases")
     r.body(f"System test cases were run in a browser, driven step by step by script, on {system_date}. "
            f"{system['environment']}.")
@@ -504,33 +520,33 @@ def testing(r, tests, gates):
     passed = sum(1 for case in tests if case[3] == "Pass")
     r.body(f"The automated suites and checks below were run while this report was built, on {today}. "
            f"{passed} of {len(tests)} automated tests passed.")
-    r.table([["Check", "Command", "Result"], *gates], [150, 200, width - 350], caption="Build and quality checks",
-            keep=True)
-    counters = {"Unit": 0, "API": 0}
-    rows = [["ID", "File", "Behaviour tested", "Status"]]
-    for level, name, title, status in tests:
-        counters[level] += 1
-        prefix = "UT" if level == "Unit" else "AT"
-        rows.append([f"{prefix}-{counters[level]:02d}", name, title[0].upper() + title[1:], status])
-    r.table(rows, [40, 125, width - 207, 42], size=9, caption="Automated test cases")
+    suites = {}
+    for _level, name, _title, status in tests:
+        total, good = suites.get(name, (0, 0))
+        suites[name] = (total + 1, good + (status == "Pass"))
+    rows = [["Test file", "Behaviour covered", "Passed"]]
+    rows += [[name, content.SUITES.get(name, ""), f"{good} of {total}"] for name, (total, good) in suites.items()]
+    r.table(rows, [125, width - 175, 50], size=9, caption="Automated test suites", keep=True)
+    checks = ", ".join(f"{name.lower() if name[1].islower() else name} ({command}): {result.lower()}"
+                       for name, command, result in gates)
+    r.p(f"Build and quality checks: {checks}.", size=10.5)
 
     r.page()
     r.heading("5.3", "Test Reports by Peers")
-    r.body("To be completed by students outside the team. Each tester follows the scenarios on a running copy of "
-           "Vaultline and records what they observe.")
+    r.p("To be completed by students outside the team. Each tester follows the scenarios on a running copy of "
+        "Vaultline and records what they observe.", size=10.5, after=4)
     for number in (1, 2):
-        if number == 2:
-            r.page()
-        r.p(f"Peer test report {number}", bold=True, after=6)
-        r.table([["Tester name", ""], ["Roll number", ""], ["Group number", ""], ["Date of testing", ""],
-                 ["Browser and device", ""]], [140, width - 140], header=False, label_column=True, keep=True)
+        r.p(f"Peer test report {number}", bold=True, size=11, after=3).ParagraphFormat.KeepWithNext = True
+        r.table([["Tester name", "", "Roll number", ""], ["Group number", "", "Date of testing", ""],
+                 ["Browser and device", "", "Signature", ""]], [95, width / 2 - 95, 90, width / 2 - 90],
+                header=False, label_columns=(1, 3), size=9, keep=True)
         rows = [["ID", "Scenario", "Expected result", "Pass / Fail", "Remarks"]]
         rows += [[*scenario, "", ""] for scenario in content.PEER_SCENARIOS]
-        table = r.table(rows, [40, 135, 115, 55, width - 345], size=10, keep=True)
+        table = r.table(rows, [38, 140, 125, 55, width - 358], size=8.5, keep=True)
         for row in range(2, len(rows) + 1):
-            table.Rows(row).Height = 44
-        r.table([["Overall comments", ""], ["Signature", ""]], [140, width - 140], header=False, label_column=True,
-                keep=True).Rows(1).Height = 80
+            table.Rows(row).Height = 24
+        comments = r.table([["Comments", ""]], [95, width - 95], header=False, label_columns=(1,), size=9)
+        comments.Rows(1).Height = 30
 
 
 def main():
