@@ -28,12 +28,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 8px 0;
   font-size: 13px;
   color: var(--text-primary);
 }
 
+.share-dialog__row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .share-dialog__revoke {
+  flex-shrink: 0;
   background: none;
   border: none;
   color: var(--danger);

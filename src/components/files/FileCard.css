@@ -1,5 +1,6 @@
 .file-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
@@ -40,7 +41,7 @@
   text-decoration: none;
   color: inherit;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 240px;
   cursor: pointer;
 }
 

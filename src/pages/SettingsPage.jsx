@@ -45,6 +45,14 @@ export function SettingsPage() {
       </section>
 
       <section className="settings-section">
+        <h2 className="settings-section__title">Encryption</h2>
+        <p className="settings-note">
+          Files are encrypted with AES-256-GCM using a fresh key per file. Your private key is protected by your
+          password and never leaves this browser unencrypted.
+        </p>
+      </section>
+
+      <section className="settings-section">
         <h2 className="settings-section__title">Change password</h2>
         <p className="settings-note">
           Your private key is re-encrypted with the new password in this browser. Files and shares are unaffected.

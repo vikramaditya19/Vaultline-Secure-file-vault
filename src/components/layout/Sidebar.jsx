@@ -8,7 +8,7 @@ const NAV_ITEMS = [
   { to: '/shared', label: 'Shared with me' },
   { to: '/activity', label: 'Activity' },
   { to: '/settings', label: 'Settings' },
-  { to: '/demo', label: 'How it works' },
+  { to: '/demo', label: 'Interactive Demo ↗' },
 ]
 
 export function Sidebar() {
@@ -29,6 +29,9 @@ export function Sidebar() {
           </NavLink>
         ))}
       </nav>
+      <div className="sidebar__footer">
+        <p className="sidebar__footer-text">End-to-end encrypted. Only your browser holds plaintext.</p>
+      </div>
     </aside>
   )
 }
