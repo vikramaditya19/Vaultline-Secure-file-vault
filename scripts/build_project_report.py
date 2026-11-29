@@ -23,6 +23,7 @@ import win32com.client
 sys.dont_write_bytecode = True
 import report_content as content  # noqa: E402
 import report_diagrams  # noqa: E402
+import report_theme as theme  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "report"
@@ -35,6 +36,9 @@ DOCX = OUT / "Vaultline_EndSem_Report.docx"
 # Word object model constants. Built-in style numbers work in any display language.
 NORMAL, HEADING_1, HEADING_2, HEADING_3, LIST_BULLET = -1, -2, -3, -4, -49
 LEFT, CENTER, RIGHT, JUSTIFY = 0, 1, 2, 3
+TOP_EDGE, LEFT_EDGE, BOTTOM_EDGE = -1, -2, -3
+ALL_EDGES = (-1, -2, -3, -4, -5, -6)
+WHITE = theme.word("#FFFFFF")
 FONT = "Times New Roman"
 # A4 with the template's margins, in points.
 PAGE_WIDTH, PAGE_HEIGHT = 595.3, 841.9
@@ -94,6 +98,7 @@ class Report:
         self.figures = 0
         self.tables = 0
         self.new_page = False
+        self.phase = 1
         setup = self.doc.PageSetup
         setup.PageWidth, setup.PageHeight = PAGE_WIDTH, PAGE_HEIGHT
         setup.LeftMargin, setup.RightMargin = MARGIN_LEFT, MARGIN_RIGHT
@@ -122,10 +127,21 @@ class Report:
             header.Text = "UCS503- Software Engineering Lab"
             header.ParagraphFormat.Alignment = RIGHT
             header.Font.Name, header.Font.Size, header.Font.Bold = FONT, 11, True
+            header.Font.Color = theme.word(theme.PHASES[1][0])
+            edge(header.ParagraphFormat, BOTTOM_EDGE, theme.PHASES[1][0], 12)
         footer = section.Footers(1).Range
         footer.ParagraphFormat.Alignment = CENTER
         footer.Font.Name, footer.Font.Size = FONT, 11
+        footer.Font.Bold, footer.Font.Color = True, theme.word(theme.PHASES[1][0])
         self.doc.Fields.Add(footer, 33)  # page number
+
+    @property
+    def accent(self):
+        return theme.word(theme.PHASES[self.phase][0])
+
+    @property
+    def tint(self):
+        return theme.word(theme.PHASES[self.phase][1])
 
     # -------------------------------------------------------- text
 
@@ -166,7 +182,22 @@ class Report:
         """A numbered heading that the table of contents can point at."""
         level = number.rstrip(".").count(".")
         style = (HEADING_1, HEADING_2, HEADING_3)[level]
+        self.phase = int(number.split(".")[0])
         paragraph = self.p(f"{number}  {title}", style)
+        shape = paragraph.ParagraphFormat
+        colour = theme.PHASES[self.phase][0]
+        if level == 0:  # a solid banner opens each phase
+            paragraph.Font.Color = WHITE
+            shape.Shading.BackgroundPatternColor = self.accent
+            for side in (TOP_EDGE, BOTTOM_EDGE):
+                edge(shape, side, colour, 36)
+            shape.SpaceAfter = 8
+        else:
+            paragraph.Font.Color = self.accent
+            if level == 1:
+                edge(shape, BOTTOM_EDGE, colour, 12)
+            else:
+                edge(shape, LEFT_EDGE, colour, 36)
         self.doc.Bookmarks.Add(bookmark(number), paragraph)
 
     def bullets(self, items):
@@ -183,6 +214,7 @@ class Report:
             self.tables += 1
             note = self.p(f"Table {self.tables}: {caption}", align=CENTER, size=11, bold=True, after=4)
             note.ParagraphFormat.KeepWithNext = True
+            note.Font.Color = self.accent
         # A line break inside a cell would split the row during conversion, so add it afterwards.
         multiline = [(r, c, str(value)) for r, row in enumerate(rows, 1) for c, value in enumerate(row, 1)
                      if "\v" in str(value)]
@@ -198,6 +230,9 @@ class Report:
         for row, column, value in multiline:
             table.Cell(row, column).Range.Text = value
         table.Borders.Enable = borders
+        if borders:
+            for side in ALL_EDGES:
+                table.Borders(side).Color = theme.word("#BDB4AC")
         table.Range.Font.Size = size
         table.Range.ParagraphFormat.SpaceAfter = 1
         table.Range.ParagraphFormat.SpaceBefore = 1
@@ -208,13 +243,19 @@ class Report:
         if header:
             head = table.Rows(1)
             head.HeadingFormat = True  # repeat on the next page
-            head.Shading.BackgroundPatternColor = 0xE3E9F7  # light coral, stored blue-green-red
+            head.Shading.BackgroundPatternColor = self.accent
             head.Range.Font.Bold = True
+            head.Range.Font.Color = WHITE
+        # Long plain tables get alternating rows so a line can be followed across.
+        if borders and header and not label_columns and len(rows) > 3:
+            for row in range(3, len(rows) + 1, 2):
+                table.Rows(row).Shading.BackgroundPatternColor = theme.word(theme.ZEBRA)
         for column in label_columns:
             for row in range(2 if header else 1, len(rows) + 1):
                 cell = table.Cell(row, column)
                 cell.Range.Font.Bold = True
-                cell.Shading.BackgroundPatternColor = 0xEEF2F4
+                cell.Range.Font.Color = theme.word(theme.PHASES[self.phase][2])
+                cell.Shading.BackgroundPatternColor = self.tint
         if keep:
             for row in range(1, len(rows)):
                 table.Rows(row).Range.ParagraphFormat.KeepWithNext = True
@@ -239,7 +280,7 @@ class Report:
             shape.Line.Visible = True
             shape.Line.ForeColor.RGB = 0xBBBBBB
             shape.Line.Weight = 0.75
-        self.p(text, align=CENTER, size=11, bold=True, after=12)
+        self.p(text, align=CENTER, size=11, bold=True, after=12).Font.Color = self.accent
 
     def diagram(self, figures, name, caption, width=DIAGRAM_WIDTH):
         path, pixels_wide, pixels_high = figures[name]
@@ -261,16 +302,25 @@ class Report:
             shape = self.doc.InlineShapes.AddPicture(str(path), False, True, anchor)
             shape.Width, shape.Height = width, width * shape.Height / shape.Width
             shape.Line.Visible = True
-            shape.Line.ForeColor.RGB = 0xBBBBBB
+            shape.Line.ForeColor.RGB = self.accent
+            shape.Line.Weight = 1
             self.figures += 1
             shape.AlternativeText = f"Figure {self.figures}: {caption}"
             note = table.Cell(row + 1, column).Range
             note.Text = shape.AlternativeText
-            note.Font.Size, note.Font.Bold = 9, True
+            note.Font.Size, note.Font.Bold, note.Font.Color = 9, True, self.accent
             note.ParagraphFormat.SpaceAfter = 8
         for row in range(1, rows, 2):
             table.Rows(row).Range.ParagraphFormat.KeepWithNext = True
         self.p("", after=4)
+
+
+def edge(paragraph_format, side, colour, weight):
+    """One coloured border line on a paragraph. Weight is in eighths of a point."""
+    border = paragraph_format.Borders(side)
+    border.LineStyle = 1
+    border.LineWidth = weight
+    border.Color = theme.word(colour)
 
 
 def bookmark(number):
@@ -281,28 +331,61 @@ def bookmark(number):
 
 def cover(r):
     c = content.COVER
+    rust, tint, dark = theme.PHASES[1]
 
-    def line(text, size=14, before=0, after=8, bold=True):
-        return r.p(text, align=CENTER, size=size, bold=bold, before=before, after=after)
+    def line(text, size=14, before=0, after=8, bold=True, colour=theme.INK):
+        paragraph = r.p(text, align=CENTER, size=size, bold=bold, before=before, after=after)
+        paragraph.Font.Color = theme.word(colour)
+        return paragraph
 
-    line(c["title"], 16, before=24, after=22)
-    line(c["course"])
-    line(c["evaluation"], after=26)
-    line("Submitted by:")
-    for student in c["students"]:
-        line(student)
-    line(c["year"], 13, before=18)
-    line(c["group"], 13, after=18)
-    line("Submitted to:", 13)
-    line(c["faculty"], bold=False, after=18)
-    holder = r.p("", align=CENTER, after=26)
+    name, subtitle = c["title"].split(": ", 1)
+    first = line(name, 36, before=22, after=0, colour="#FFFFFF")
+    line(subtitle, 18, after=14, colour="#FFE3D8")
+    line(c["course"], after=4, colour="#FFFFFF")
+    line(c["evaluation"], 13, after=0, colour="#FFE3D8")
+
+    band(r, first, 0, 54, PAGE_WIDTH, 168, rust)
+    # One stripe for each phase of the report, under the title and at the foot.
+    step = PAGE_WIDTH / len(theme.PHASES)
+    for index, (accent, _pale, _line) in enumerate(theme.PHASES.values()):
+        band(r, first, index * step, 227, step + 0.5, 9, accent)
+        band(r, first, index * step, PAGE_HEIGHT - 16, step + 0.5, 16, accent)
+
+    line("Submitted by:", 13, before=86, colour=rust)
+    students = [student.strip("(").split(") ", 1) for student in c["students"]]
+    table = r.table(students, [105, 160], header=False, size=13, borders=False)
+    table.Range.Font.Bold = True
+    table.Range.ParagraphFormat.SpaceBefore = 3
+    table.Range.ParagraphFormat.SpaceAfter = 3
+    table.Shading.BackgroundPatternColor = theme.word(tint)
+    for index in range(1, len(students) + 1):
+        table.Cell(index, 1).Range.Font.Color = theme.word(rust)
+        table.Cell(index, 1).Range.ParagraphFormat.Alignment = CENTER
+
+    line(c["year"], 13, before=22)
+    line(c["group"], 13, after=26)
+    line("Submitted to:", 13, after=4, colour=rust)
+    line(c["faculty"], 15, after=28)
+    holder = r.p("", align=CENTER, after=28)
     logo = r.doc.InlineShapes.AddPicture(str(ASSETS / "tiet-logo.png"), False, True,
                                          r.doc.Range(holder.Start, holder.Start))
     logo.Width, logo.Height = 97, 94
     logo.AlternativeText = "Thapar Institute of Engineering and Technology"
-    line(c["department"], 12, after=4)
-    line(c["institute"], 12, after=4)
-    line(c["month"], 12)
+    line(c["department"], 12, after=3, colour=dark)
+    line(c["institute"], 12, after=3, colour=dark)
+    line(c["month"], 12, colour=rust)
+
+
+def band(r, anchor, left, top, width, height, colour):
+    """A solid rectangle placed on the page, behind the text."""
+    shape = r.doc.Shapes.AddShape(1, left, top, width, height, anchor)
+    shape.RelativeHorizontalPosition = 1  # measured from the page
+    shape.RelativeVerticalPosition = 1
+    shape.Left, shape.Top = left, top
+    shape.WrapFormat.Type = 3  # no wrapping
+    shape.Fill.ForeColor.RGB = theme.word(colour)
+    shape.Line.Visible = False
+    shape.ZOrder(5)  # behind the text
 
 
 def contents(r):
@@ -314,10 +397,19 @@ def contents(r):
     table.Range.ParagraphFormat.SpaceBefore = 2
     table.Range.ParagraphFormat.SpaceAfter = 2.5
     table.Rows(1).Range.Font.Bold = True
+    table.Rows(1).Range.Font.Color = WHITE
+    table.Rows(1).Shading.BackgroundPatternColor = theme.word(theme.INK)
     for index, (number, _title) in enumerate(content.CONTENTS, 2):
+        accent, tint, _dark = theme.PHASES[int(number.split(".")[0])]
+        row = table.Rows(index)
         if number.endswith("."):
-            table.Rows(index).Range.Font.Bold = True
-            table.Rows(index).Range.ParagraphFormat.SpaceBefore = 7
+            row.Range.Font.Bold = True
+            row.Range.Font.Color = WHITE
+            row.Shading.BackgroundPatternColor = theme.word(accent)
+        else:
+            row.Shading.BackgroundPatternColor = theme.word(tint)
+            row.Cells(1).Range.Font.Color = theme.word(accent)
+            row.Cells(1).Range.Font.Bold = True
     return table
 
 
@@ -389,7 +481,9 @@ def requirements(r):
     r.heading("2.4", "Software Requirement Specification in IEEE Format")
 
     def section(text):
-        r.p(text, bold=True, size=11, after=3).ParagraphFormat.KeepWithNext = True
+        paragraph = r.p(text, bold=True, size=11, after=3)
+        paragraph.ParagraphFormat.KeepWithNext = True
+        paragraph.Font.Color = r.accent
 
     def body(text):
         r.p(text, align=JUSTIFY, size=10.5, after=5)
@@ -515,7 +609,13 @@ def testing(r, tests, gates):
            f"{system['environment']}.")
     rows = [["ID", "Test case", "Steps", "Expected result", "Actual result", "Status"]]
     rows += [[c["id"], c["title"], c["steps"], c["expected"], c["actual"], c["status"]] for c in system["cases"]]
-    r.table(rows, [38, 66, 108, 94, 106, 39.6], size=8.5, caption="System test cases")
+    cases = r.table(rows, [38, 66, 108, 94, 106, 39.6], size=8.5, caption="System test cases")
+    for index, case in enumerate(system["cases"], 2):
+        passed_case = case["status"] == "Pass"
+        cell = cases.Cell(index, 6)
+        cell.Range.Font.Bold = True
+        cell.Range.Font.Color = theme.word(theme.PASS_TEXT if passed_case else theme.FAIL_TEXT)
+        cell.Shading.BackgroundPatternColor = theme.word(theme.PASS_FILL if passed_case else theme.FAIL_FILL)
 
     passed = sum(1 for case in tests if case[3] == "Pass")
     r.body(f"The automated suites and checks below were run while this report was built, on {today}. "
@@ -536,7 +636,9 @@ def testing(r, tests, gates):
     r.p("To be completed by students outside the team. Each tester follows the scenarios on a running copy of "
         "Vaultline and records what they observe.", size=10.5, after=4)
     for number in (1, 2):
-        r.p(f"Peer test report {number}", bold=True, size=11, after=3).ParagraphFormat.KeepWithNext = True
+        title = r.p(f"Peer test report {number}", bold=True, size=11, after=3)
+        title.ParagraphFormat.KeepWithNext = True
+        title.Font.Color = r.accent
         r.table([["Tester name", "", "Roll number", ""], ["Group number", "", "Date of testing", ""],
                  ["Browser and device", "", "Signature", ""]], [95, width / 2 - 95, 90, width / 2 - 90],
                 header=False, label_columns=(1, 3), size=9, keep=True)

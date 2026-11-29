@@ -8,13 +8,24 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+import report_theme as theme
+
 WIDTH = 1600
-INK = "#1F1D1B"
-LINE = "#45403B"
-ACCENT = "#A8543F"
-FILL = "#F7E9E3"
-SOFT = "#F4F2EE"
+INK = theme.INK
 WHITE = "#FFFFFF"
+# Decisions and failure paths keep their own colours in every phase.
+DECIDE, DECIDE_LINE = "#FFEFC2", "#A9760B"
+ALERT, ALERT_LINE = "#FBDDD8", "#A23527"
+# Set for each diagram from its phase.
+ACCENT, FILL, LINE = theme.PHASES[1]
+SOFT = "#FAF8F6"
+
+
+def _use_phase(phase):
+    global ACCENT, FILL, LINE, SOFT
+    ACCENT, FILL, LINE = theme.PHASES[phase]
+    mixed = (int(FILL[i:i + 2], 16) for i in (1, 3, 5))
+    SOFT = "#" + "".join(f"{(value + 255) // 2:02X}" for value in mixed)
 
 
 def _font(size, bold=False):
@@ -60,38 +71,40 @@ class Canvas:
 
     # ------------------------------------------------------------ shapes
 
-    def box(self, x, y, w, h, value="", fill=WHITE, radius=14, font=F, outline=LINE):
-        self.d.rounded_rectangle((x, y, x + w, y + h), radius=radius, fill=fill, outline=outline, width=3)
+    def box(self, x, y, w, h, value="", fill=None, radius=14, font=F, outline=None, ink=INK):
+        self.d.rounded_rectangle((x, y, x + w, y + h), radius=radius, fill=fill or SOFT, outline=outline or LINE,
+                                 width=3)
         if value:
-            self.text(x + w / 2, y + h / 2, value, font)
+            self.text(x + w / 2, y + h / 2, value, font, ink)
 
-    def ellipse(self, cx, cy, w, h, value="", fill=FILL):
-        self.d.ellipse((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), fill=fill, outline=LINE, width=3)
+    def ellipse(self, cx, cy, w, h, value="", fill=None):
+        self.d.ellipse((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), fill=fill or FILL, outline=LINE, width=3)
         self.text(cx, cy, value, FS)
 
     def diamond(self, cx, cy, w, h, value=""):
         points = [(cx, cy - h / 2), (cx + w / 2, cy), (cx, cy + h / 2), (cx - w / 2, cy)]
-        self.d.polygon(points, fill=SOFT, outline=LINE, width=3)
+        self.d.polygon(points, fill=DECIDE, outline=DECIDE_LINE, width=3)
         self.text(cx, cy, value, FS)
 
     def start(self, cx, cy, r=20):
-        self.d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=INK)
+        self.d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=ACCENT)
 
     def end(self, cx, cy, r=24):
-        self.d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=INK, width=4)
-        self.d.ellipse((cx - r + 10, cy - r + 10, cx + r - 10, cy + r - 10), fill=INK)
+        self.d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=ACCENT, width=4)
+        self.d.ellipse((cx - r + 10, cy - r + 10, cx + r - 10, cy + r - 10), fill=ACCENT)
 
     def actor(self, cx, top, name):
         d = self.d
-        d.ellipse((cx - 22, top, cx + 22, top + 44), outline=INK, width=4)
+        d.ellipse((cx - 22, top, cx + 22, top + 44), fill=FILL, outline=ACCENT, width=5)
         for line in ((cx, top + 44, cx, top + 118), (cx - 46, top + 68, cx + 46, top + 68),
                      (cx, top + 118, cx - 40, top + 176), (cx, top + 118, cx + 40, top + 176)):
-            d.line(line, fill=INK, width=4)
+            d.line(line, fill=ACCENT, width=5)
         self.text(cx, top + 206, name, FS)
 
     def datastore(self, x, y, w, h, tag, name):
         """A data flow diagram store: open on the right."""
         self.d.rectangle((x, y, x + w, y + h), fill=SOFT)
+        self.d.rectangle((x, y, x + 66, y + h), fill=FILL)
         for line in ((x, y, x + w, y), (x, y + h, x + w, y + h), (x, y, x, y + h), (x + 66, y, x + 66, y + h)):
             self.d.line(line, fill=LINE, width=3)
         self.text(x + 33, y + h / 2, tag, FB)
@@ -110,8 +123,8 @@ class Canvas:
         ops_h = row * len(operations) + 16
         total = head + attrs_h + ops_h
         self.d.rectangle((x, y, x + w, y + total), fill=WHITE, outline=LINE, width=3)
-        self.d.rectangle((x, y, x + w, y + head), fill=FILL, outline=LINE, width=3)
-        self.text(x + w / 2, y + head / 2, name, FB)
+        self.d.rectangle((x, y, x + w, y + head), fill=ACCENT, outline=LINE, width=3)
+        self.text(x + w / 2, y + head / 2, name, FB, WHITE)
         for index, item in enumerate(attributes):
             self.left(x + 14, y + head + 25 + index * row, item, FS)
         self.d.line((x, y + head + attrs_h, x + w, y + head + attrs_h), fill=LINE, width=2)
@@ -119,7 +132,7 @@ class Canvas:
             self.left(x + 14, y + head + attrs_h + 25 + index * row, item, FS)
         return y + total
 
-    def component(self, x, y, w, h, value, fill=WHITE):
+    def component(self, x, y, w, h, value, fill=None):
         self.box(x, y, w, h, "", fill=fill, radius=4)
         for offset in (18, 48):
             self.d.rectangle((x + w - 52, y + offset - 6, x + w - 16, y + offset + 12), fill=FILL, outline=LINE, width=2)
@@ -129,11 +142,11 @@ class Canvas:
         """A deployment node drawn as a box with depth."""
         depth = 22
         d = self.d
-        d.polygon([(x, y), (x + depth, y - depth), (x + w + depth, y - depth), (x + w, y)], fill=SOFT, outline=LINE, width=3)
+        d.polygon([(x, y), (x + depth, y - depth), (x + w + depth, y - depth), (x + w, y)], fill=FILL, outline=LINE, width=3)
         d.polygon([(x + w, y), (x + w + depth, y - depth), (x + w + depth, y + h - depth), (x + w, y + h)],
-                  fill=SOFT, outline=LINE, width=3)
+                  fill=FILL, outline=LINE, width=3)
         d.rectangle((x, y, x + w, y + h), fill=WHITE, outline=LINE, width=3)
-        self.text(x + w / 2, y + 34, title, FB)
+        self.text(x + w / 2, y + 34, title, FB, ACCENT)
 
     # ------------------------------------------------------------ connectors
 
@@ -179,7 +192,7 @@ class Canvas:
 
 def _use_case_frame(c, title):
     c.d.rounded_rectangle((330, 20, 1270, c.height - 20), radius=24, outline=ACCENT, width=3)
-    c.text(800, 58, title, FB)
+    c.text(800, 58, title, FB, ACCENT)
 
 
 def use_case_system():
@@ -263,9 +276,9 @@ def activity_upload():
     ])
     c.label(555, ys[2] + 82, "no")
     c.label(555, ys[7] + 82, "yes")
-    c.box(1000, ys[2] - 39, 480, 78, "Refuse the file", fill=SOFT, radius=34, font=FS)
+    c.box(1000, ys[2] - 39, 480, 78, "Refuse the file", fill=ALERT, outline=ALERT_LINE, radius=34, font=FS)
     c.path([(660, ys[2]), (1000, ys[2])], "yes")
-    c.box(1000, ys[7] - 39, 480, 78, "Remove partial data, report", fill=SOFT, radius=34, font=FS)
+    c.box(1000, ys[7] - 39, 480, 78, "Remove partial data, report", fill=ALERT, outline=ALERT_LINE, radius=34, font=FS)
     c.path([(660, ys[7]), (1000, ys[7])], "no")
     c.path([(1480, ys[2]), (1540, ys[2]), (1540, ys[9]), (544, ys[9])])
     c.path([(1480, ys[7]), (1540, ys[7])], head="none")
@@ -282,9 +295,9 @@ def activity_sign_in():
     ])
     c.label(555, ys[2] + 82, "yes")
     c.label(555, ys[5] + 82, "yes")
-    c.box(1000, ys[2] - 39, 480, 78, "Report unknown account", fill=SOFT, radius=34, font=FS)
+    c.box(1000, ys[2] - 39, 480, 78, "Report unknown account", fill=ALERT, outline=ALERT_LINE, radius=34, font=FS)
     c.path([(660, ys[2]), (1000, ys[2])], "no")
-    c.box(1000, ys[5] - 39, 480, 78, "Log failure, answer 401", fill=SOFT, radius=34, font=FS)
+    c.box(1000, ys[5] - 39, 480, 78, "Log failure, answer 401", fill=ALERT, outline=ALERT_LINE, radius=34, font=FS)
     c.path([(660, ys[5]), (1000, ys[5])], "no")
     c.path([(1480, ys[2]), (1540, ys[2]), (1540, ys[8]), (544, ys[8])])
     c.path([(1480, ys[5]), (1540, ys[5])], head="none")
@@ -299,8 +312,8 @@ def _swimlanes(height, lanes):
     for index, name in enumerate(lanes):
         x = 10 + index * width
         c.d.rectangle((x, 10, x + width, height - 10), outline=LINE, width=3)
-        c.d.rectangle((x, 10, x + width, 78), fill=FILL, outline=LINE, width=3)
-        c.text(x + width / 2, 44, name, FB)
+        c.d.rectangle((x, 10, x + width, 78), fill=ACCENT, outline=LINE, width=3)
+        c.text(x + width / 2, 44, name, FB, WHITE)
     return c, [10 + width * (index + 0.5) for index in range(len(lanes))]
 
 
@@ -309,7 +322,7 @@ def swimlane_sharing():
     w = 350
 
     def act(lane, y, text):
-        c.box(x[lane] - w / 2, y - 45, w, 90, text, fill=WHITE, radius=36, font=FS)
+        c.box(x[lane] - w / 2, y - 45, w, 90, text, fill=FILL, radius=36, font=FS)
 
     c.start(x[0], 120)
     act(0, 210, "Enter recipient\nemail")
@@ -342,7 +355,7 @@ def swimlane_password():
     w = 440
 
     def act(lane, y, text):
-        c.box(x[lane] - w / 2, y - 45, w, 90, text, fill=WHITE, radius=36, font=FS)
+        c.box(x[lane] - w / 2, y - 45, w, 90, text, fill=FILL, radius=36, font=FS)
 
     c.start(x[0], 120)
     act(0, 210, "Enter current and\nnew password")
@@ -373,8 +386,8 @@ def swimlane_password():
 def dfd_context():
     c = Canvas(640)
     c.process(800, 320, 170, "0", "Vaultline\nfile vault")
-    c.box(40, 260, 300, 120, "User\n(file owner)", fill=SOFT, radius=4)
-    c.box(1260, 260, 300, 120, "Recipient", fill=SOFT, radius=4)
+    c.box(40, 260, 300, 120, "User\n(file owner)", fill=FILL, radius=4)
+    c.box(1260, 260, 300, 120, "Recipient", fill=FILL, radius=4)
     c.path([(190, 260), (190, 110), (800, 110), (800, 150)], "account details, encrypted file,\nshare and revoke requests", at=(470, 100))
     c.path([(800, 490), (800, 540), (190, 540), (190, 380)], "token, file list, ciphertext,\nactivity", at=(470, 550))
     c.path([(1410, 260), (1410, 140), (920, 140), (920, 200)], "sign-in, download request", at=(1170, 130))
@@ -384,8 +397,8 @@ def dfd_context():
 
 def dfd_level1():
     c = Canvas(1100)
-    c.box(30, 300, 230, 120, "User", fill=SOFT, radius=4)
-    c.box(30, 910, 230, 120, "Recipient", fill=SOFT, radius=4)
+    c.box(30, 300, 230, 120, "User", fill=FILL, radius=4)
+    c.box(30, 910, 230, 120, "Recipient", fill=FILL, radius=4)
     c.process(640, 150, 125, "1", "Manage\naccounts")
     c.process(640, 400, 120, "2", "Manage\nfiles")
     c.process(640, 665, 105, "4", "Report\nactivity")
@@ -413,7 +426,7 @@ def dfd_level1():
 
 def dfd_level2_files():
     c = Canvas(1100)
-    c.box(30, 470, 220, 120, "User", fill=SOFT, radius=4)
+    c.box(30, 470, 220, 120, "User", fill=FILL, radius=4)
     c.process(600, 140, 115, "2.1", "Store\nupload")
     c.process(600, 410, 115, "2.2", "List\nfiles")
     c.process(600, 680, 115, "2.3", "Serve\ndownload")
@@ -441,7 +454,7 @@ def dfd_level2_files():
 
 def dfd_level2_sharing():
     c = Canvas(1080)
-    c.box(30, 440, 220, 120, "Owner", fill=SOFT, radius=4)
+    c.box(30, 440, 220, 120, "Owner", fill=FILL, radius=4)
     c.process(600, 140, 115, "3.1", "Look up\nkey")
     c.process(600, 400, 115, "3.2", "Grant\naccess")
     c.process(600, 660, 115, "3.3", "Revoke\naccess")
@@ -525,7 +538,7 @@ def _sequence(actors, steps):
     gap = (WIDTH - 300) / (len(actors) - 1)
     xs = [150 + index * gap for index in range(len(actors))]
     for x, name in zip(xs, actors):
-        c.box(x - 130, 20, 260, 76, name, fill=FILL, radius=6, font=FS)
+        c.box(x - 130, 20, 260, 76, name, fill=ACCENT, radius=6, font=FS, ink=WHITE)
         c.path([(x, 96), (x, c.height - 20)], dashed=True, head="none")
     y = 165
     for number, (source, target, text, kind) in enumerate(steps, 1):
@@ -806,6 +819,9 @@ def build(folder):
     folder.mkdir(parents=True, exist_ok=True)
     figures = {}
     for draw in DIAGRAMS:
+        kind = draw.__name__.split("_")[0]
+        _use_phase(3 if kind in ("class", "sequence", "collaboration", "state")
+                   else 4 if kind in ("component", "deployment") else 2)
         canvas = draw()
         path = folder / f"{draw.__name__}.png"
         canvas.image.save(path, dpi=(255, 255))
