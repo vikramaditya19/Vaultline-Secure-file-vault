@@ -21,7 +21,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/badge/Release-Academic%20Candidate-orange?style=flat-square)](STATUS.md)
 
-[Guided Walkthrough (`/demo`)](http://localhost:5173/demo) • [System Architecture](docs/ARCHITECTURE.md) • [Security Threat Model](docs/SECURITY.md) • [API Specification](docs/API_REFERENCE.md) • [Evaluation Guide](docs/DEMO_GUIDE.md) • [Team Journal](journals/COMBINED_TEAM_JOURNAL.md)
+[Guided Walkthrough (`/demo`)](http://localhost:5173/demo) • [System Architecture](docs/ARCHITECTURE.md) • [Frontend Architecture](docs/FRONTEND_ARCHITECTURE.md) • [Security Threat Model](docs/SECURITY.md) • [Client Crypto Spec](docs/CLIENT_CRYPTO_SPEC.md) • [API Specification](docs/API_REFERENCE.md) • [Evaluation Guide](docs/DEMO_GUIDE.md) • [Team Journal](journals/COMBINED_TEAM_JOURNAL.md)
 
 </div>
 
@@ -281,7 +281,7 @@ Vaultline is an advanced academic release candidate and proof-of-concept for zer
 | Contributor | Registration / Roll No. | Primary System Contributions |
 |---|---|---|
 | **Ishjaap Singh** | `1024030327` | **Full-Stack Integration Lead:** Diagnosed & resolved the critical salt regeneration defect; restored persistent SQLAlchemy auth with Argon2id and signed JWTs; eliminated the Axios multipart JSON mutation bug; overhauled the UI with an Apple-inspired editorial design system; engineered the 5-chapter interactive in-website demo (`/demo`); authored automated test suites, architectural diagrams, and canonical release documentation. |
-| **Vikramaditya** | `1024030315` | **Frontend Architecture:** Engineered the React 18 component tree, Web Crypto API envelope encryption pipeline (DEK generation & wrapping), client-side metadata encryption, and mock service boundary. |
+| **Vikramaditya** | `1024030315` | **Frontend Architecture:** Engineered the React 18 component tree, Web Crypto API envelope encryption pipeline (DEK generation & wrapping), client-side metadata encryption, and mock service boundary. Authored the [Frontend Architecture](docs/FRONTEND_ARCHITECTURE.md), [Client Crypto Specification](docs/CLIENT_CRYPTO_SPEC.md), [Frontend Developer Guide](docs/FRONTEND_DEVELOPER_GUIDE.md), and [Zero-Knowledge Security Model](journals/1024030315-Vikramaditya/CLIENT_SECURITY_MODEL.md). |
 | **Sukhansh Mittal** | `1024030318` | **Backend Foundation:** Configured FastAPI application structure, SQLAlchemy relational database models, Alembic migration environment, and Python 3.14 dependency triage. |
 
 ---
