@@ -17,15 +17,17 @@ export function Navbar({ title }) {
 
   return (
     <header className="navbar">
-      <h1 className="navbar__title">{title}</h1>
-      <div className="navbar__user">
-        <span className="navbar__email">{user?.email}</span>
-        <div className="navbar__avatar" aria-hidden="true">
-          {initialsFromEmail(user?.email)}
+      <div className="navbar__inner">
+        <h1 className="navbar__title">{title}</h1>
+        <div className="navbar__user">
+          <span className="navbar__email">{user?.email}</span>
+          <div className="navbar__avatar" aria-hidden="true">
+            {initialsFromEmail(user?.email)}
+          </div>
+          <button type="button" className="navbar__logout" onClick={handleLogout}>
+            Sign out
+          </button>
         </div>
-        <button type="button" className="navbar__logout" onClick={handleLogout}>
-          Sign out
-        </button>
       </div>
     </header>
   )
