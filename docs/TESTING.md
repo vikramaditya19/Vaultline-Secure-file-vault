@@ -16,7 +16,9 @@ cd backend-integration; .\.venv\Scripts\python -m pytest tests -q
 
 | File | Covers |
 |---|---|
-| `crypto/crypto.test.js` | Same password and salt give the same proof; private key wrap and recovery; local public key; non-extractable session key |
+| `crypto/crypto.test.js` | Same password and salt give the same proof; private key wrap and recovery; local public key; non-extractable session key; file encryption and sharing; tampered ciphertext rejected |
+| `crypto/cryptoUtils.test.js` | Random salts and IVs, IV packing, Base64 and text conversion |
+| `crypto/keyManagement.test.js` | Keypair generation, public key export and import; wrong or truncated wrapped key rejected |
 | `crypto/passwordChange.test.js` | New password opens the same keypair, old one does not; wrong current password |
 | `crypto/rotation.test.js` | Owner and remaining reader decrypt after re-encryption; old key fails |
 | `services/keyPins.test.js` | Fingerprint format; new, matching and changed keys; unusable storage |
@@ -24,6 +26,8 @@ cd backend-integration; .\.venv\Scripts\python -m pytest tests -q
 | `api/client.test.js` | Expired token locks the vault; failed sign-in does not |
 | `utils/idleTimer.test.js` | Lock after inactivity, reset on input, lock after sleep |
 | `utils/activity.test.js` | Activity sentences |
+| `utils/formatters.test.js` | Sizes, dates, relative times, initials, file extensions |
+| `utils/validators.test.js` | Email and password rules |
 
 ## Backend (pytest)
 

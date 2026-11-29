@@ -14,7 +14,7 @@
 
 | Contributor | Registration / Roll No. | Primary Focus & System Modules | Individual Journals |
 |---|---|---|---|
-| **Vikramaditya** | `1024030315` | Frontend core, React component tree, Web Crypto envelope encryption primitives, mock service abstraction | [week1-2.md](1024030315-Vikramaditya/week1-2.md), [week3-4.md](1024030315-Vikramaditya/week3-4.md), [Security Model](1024030315-Vikramaditya/CLIENT_SECURITY_MODEL.md), [Testbench Log](1024030315-Vikramaditya/CRYPTO_TESTBENCH_LOG.md) |
+| **Vikramaditya** | `1024030315` | Frontend core, React component tree, Web Crypto envelope encryption primitives, mock service abstraction | [week1-2.md](1024030315-Vikramaditya/week1-2.md), [week3-4.md](1024030315-Vikramaditya/week3-4.md), [post-mortems](1024030315-Vikramaditya/INCIDENT_POSTMORTEMS.md) |
 | **Sukhansh Mittal** | `1024030318` | Backend foundation, FastAPI routing, SQLAlchemy models, Python 3.14 dependency triage, DB initialization scripts | [week1-2.md](1024030318-sukhanshmittal/week1-2.md) |
 | **Ishjaap Singh** | `1024030327` | Full-stack integration, Auth defect diagnosis & repair, persistent JWT/Argon2 pipeline, Apple-inspired editorial UI redesign, in-website `/demo`, automated test suites & release documentation | [week1-2.md](1024030327-Ishjaap-Singh/week1-2.md) |
 
