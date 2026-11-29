@@ -2235,3 +2235,21 @@ button.custom-upload-zone { font: inherit; text-align: left; }
 
 .metric-row b,
 .channel-desc code { word-break: normal; overflow-wrap: anywhere; }
+
+/* The top bar stays on one line; the decorative badge gives way first. */
+.status-pill,
+.profile-chip b { white-space: nowrap; }
+
+@media (min-width: 641px) {
+  .demo-live { white-space: nowrap; }
+}
+
+@media (max-width: 1360px) {
+  .demo-env-badge { display: none; }
+}
+
+@media (min-width: 1025px) and (max-width: 1180px),
+       (min-width: 641px) and (max-width: 860px) {
+  .profile-chip span { display: none; }
+  .profile-chip { padding-left: 8px; }
+}
