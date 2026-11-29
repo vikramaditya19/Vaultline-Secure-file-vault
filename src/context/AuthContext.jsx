@@ -3,6 +3,7 @@ import { authService } from '../services'
 import { registerAuthTokenGetter, registerUnauthorizedHandler } from '../api/client'
 import { ModalContext } from './ModalContext'
 import { ToastContext } from './ToastContext'
+import { startIdleTimer } from '../utils/idleTimer'
 import {
   deriveAuthAndWrapKeys,
   generateUserKeyPair,
@@ -17,6 +18,8 @@ import { rewrapForNewPassword } from '../crypto/passwordChange'
 
 export const AuthContext = createContext(null)
 
+const IDLE_LOCK_MS = 15 * 60 * 1000
+
 /**
  * Session shape kept in memory:
  *   user                  -> { id, email }
@@ -24,6 +27,8 @@ export const AuthContext = createContext(null)
  *   privateKey            -> non-extractable CryptoKey, NEVER persisted
  *   publicKey             -> derived from the private key in this browser
  *   wrappedPrivateKeyB64  -> the encrypted private key as stored on the server
+ *
+ * The vault locks after 15 minutes without input.
  *
  * Deliberate tradeoff: refreshing the page loses the unwrapped private key,
  * which means the session ends and the user re-enters their password.
@@ -53,6 +58,18 @@ export function AuthProvider({ children }) {
       info('Your session ended. Sign in again to unlock the vault.')
     })
   }, [endSession, info])
+
+  const isUnlocked = Boolean(session)
+  useEffect(() => {
+    if (!isUnlocked) return undefined
+    return startIdleTimer({
+      timeoutMs: IDLE_LOCK_MS,
+      onIdle: () => {
+        endSession()
+        info('Vault locked after 15 minutes without activity.')
+      },
+    })
+  }, [isUnlocked, endSession, info])
 
   const register = useCallback(async (email, password) => {
     setIsInitializing(true)
