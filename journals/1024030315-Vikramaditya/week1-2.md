@@ -41,6 +41,25 @@ page or component.
 > content is ever touched again. See `src/crypto/fileCrypto.js` —
 > `generateFileKey()`, `wrapFileKey()`, `unwrapFileKey()`.
 
+```text
+Envelope Encryption & Zero-Re-encryption Sharing:
+
+  [ Plaintext File ]
+          │
+          ▼ (AES-256-GCM with fresh 12-byte IV)
+  [ Encrypted Ciphertext ] ──► Uploaded directly to Backend Storage (Opaque)
+          ▲
+          │
+  [ Random DEK (AES-256) ]
+     │               │
+     ▼ (RSA-OAEP)    ▼ (RSA-OAEP)
+  Owner PubKey     Recipient PubKey
+     │               │
+     ▼               ▼
+  [ Wrapped DEK 1 ] [ Wrapped DEK 2 ]
+  (Stored in DB)    (Sent on Share)
+```
+
 ---
 
 ### 2. Sending the password to the backend would let it decrypt files
