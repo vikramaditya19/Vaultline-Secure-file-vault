@@ -1,15 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
-import { base64ToBuffer } from '../crypto/cryptoUtils'
+import { fingerprintPublicKey } from '../crypto/fingerprint'
 import { exportPublicKey } from '../crypto/keyManagement'
 import './SettingsPage.css'
-
-async function fingerprintFromPublicKey(publicKeyB64) {
-  const raw = base64ToBuffer(publicKeyB64)
-  const digest = await crypto.subtle.digest('SHA-256', raw)
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
-  return hex.match(/.{1,4}/g).slice(0, 8).join(' ')
-}
 
 export function SettingsPage() {
   const { user, publicKey } = useAuth()
@@ -20,7 +13,7 @@ export function SettingsPage() {
     async function load() {
       try {
         const publicKeyB64 = await exportPublicKey(publicKey)
-        const fp = await fingerprintFromPublicKey(publicKeyB64)
+        const fp = await fingerprintPublicKey(publicKeyB64)
         if (!cancelled) setFingerprint(fp)
       } catch {
         if (!cancelled) setFingerprint(null)
@@ -44,6 +37,10 @@ export function SettingsPage() {
           <span className="settings-row__label">Key fingerprint</span>
           <span className="settings-row__value mono">{fingerprint ?? '—'}</span>
         </div>
+        <p className="settings-note">
+          People sharing with you can compare this fingerprint with the one shown in their share window. It is
+          computed from your private key in this browser.
+        </p>
       </section>
 
       <section className="settings-section">
