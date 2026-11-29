@@ -3,7 +3,13 @@
   "services": {
     "app": {
       "root": ".",
-      "framework": "vite"
+      "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/((?!api/).*)",
+          "destination": "/index.html"
+        }
+      ]
     },
     "backend-integration": {
       "root": "backend-integration",
