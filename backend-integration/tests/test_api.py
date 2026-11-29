@@ -10,7 +10,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB.as_posix()}"
 os.environ["SECRET_KEY"] = "test-only-secret"
 os.environ["UPLOAD_DIR"] = str(TEST_UPLOADS)
 
-from app.config import Settings
+from app.config import Settings, settings
 from app.database import SessionLocal, engine
 from app.main import app
 from app.models import Base, User
@@ -183,3 +183,20 @@ def test_tokens_die_with_the_credential_or_the_account():
             db.delete(db.get(User, auth["user"]["id"]))
             db.commit()
         assert client.get("/api/files", headers=headers).status_code == 401
+
+
+def test_oversized_upload_is_rejected_and_leaves_nothing_behind(monkeypatch):
+    monkeypatch.setattr(settings, "MAX_FILE_SIZE", 100_000)
+    with TestClient(app) as client:
+        auth = client.post("/api/auth/register", json=register_payload()).json()
+        headers = {"Authorization": f"Bearer {auth['token']}"}
+        before = set(settings.UPLOAD_DIR.iterdir())
+        response = client.post(
+            "/api/files/upload",
+            headers=headers,
+            files={"ciphertext": ("vaultline.enc", b"x" * 200_000, "application/octet-stream")},
+            data={"encryptedMetadata": "ZW5jcnlwdGVkLW1ldGFkYXRh", "wrappedKey": "d3JhcHBlZC1rZXk=", "sizeBytes": "200000"},
+        )
+        assert response.status_code == 413
+        assert set(settings.UPLOAD_DIR.iterdir()) == before
+        assert client.get("/api/files", headers=headers).json()["files"] == []

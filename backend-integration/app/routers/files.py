@@ -6,9 +6,9 @@ import aiofiles
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from fastapi import File as FastAPIFile
 from fastapi.responses import StreamingResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.database import get_db
 from app.models import File, Share
 from app.routers.access import owned_file, readable_file
@@ -20,12 +20,10 @@ from app.schemas.files import (
     FileListResponse,
     FileUploadResponse,
 )
-from app.storage import ciphertext_path, remove_quietly
+from app.storage import CHUNK_SIZE, remove_quietly, save_upload
 from app.utils.jwt_utils import get_current_user
 
 router = APIRouter(prefix="/files", tags=["files"])
-
-CHUNK_SIZE = 64 * 1024
 
 
 def list_item(file: File, user_id: str, wrapped_key: str) -> dict:
@@ -49,33 +47,20 @@ async def upload_file(
     current_user: TokenData = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    content = await ciphertext.read()
-    if len(content) > settings.MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=413,
-            detail=f"File size exceeds maximum of {settings.MAX_FILE_SIZE} bytes",
-        )
-
+    path = await save_upload(ciphertext)
     new_file = File(
         owner_id=current_user.user_id,
         encrypted_metadata=encryptedMetadata,
         wrapped_key=wrappedKey,
         size_bytes=sizeBytes,
-        ciphertext_path="",
+        ciphertext_path=str(path),
     )
-    db.add(new_file)
-    db.commit()
-
-    path = ciphertext_path(new_file.id)
     try:
-        async with aiofiles.open(path, "wb") as handle:
-            await handle.write(content)
-    except OSError:
-        db.delete(new_file)
+        db.add(new_file)
         db.commit()
-        raise HTTPException(status_code=500, detail="Failed to save file.")
-    new_file.ciphertext_path = str(path)
-    db.commit()
+    except SQLAlchemyError:
+        remove_quietly(path)
+        raise
 
     return FileUploadResponse(id=new_file.id, sizeBytes=new_file.size_bytes, createdAt=new_file.created_at)
 

@@ -10,6 +10,8 @@ import {
   wrapFileKey,
 } from '../crypto'
 
+const MAX_PLAINTEXT_BYTES = 100 * 1024 * 1024 - 28
+
 /**
  * Loads the current user's file list, decrypting each file's metadata
  * (filename, mime type) client-side after unwrapping its DEK with the
@@ -56,6 +58,8 @@ export function useFiles() {
   const uploadFile = useCallback(
     async (browserFile, { onProgress } = {}) => {
       if (!user || !privateKey) throw new Error('Not authenticated.')
+      // The server limit applies to ciphertext: file bytes plus IV and GCM tag.
+      if (browserFile.size > MAX_PLAINTEXT_BYTES) throw new Error('Files larger than 100 MB are not supported.')
       onProgress?.('encrypting')
       const dek = await generateFileKey()
       const { ciphertext, encryptedMetadataB64, sizeBytes } = await encryptFile(browserFile, dek)
