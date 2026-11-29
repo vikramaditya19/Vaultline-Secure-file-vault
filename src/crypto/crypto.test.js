@@ -57,7 +57,7 @@ describe('Vaultline Envelope Encryption & Sharing', () => {
     const file = new File([blob], 'secret-document.txt', { type: 'text/plain' })
 
     const encrypted = await encryptFile(file, dek)
-    expect(encrypted.ciphertext).toBeInstanceOf(ArrayBuffer)
+    expect(encrypted.ciphertext).toBeInstanceOf(Uint8Array)
     expect(typeof encrypted.encryptedMetadataB64).toBe('string')
 
     const decryptedContent = await decryptFileContent(encrypted.ciphertext, dek)

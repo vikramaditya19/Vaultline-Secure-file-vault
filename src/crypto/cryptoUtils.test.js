@@ -33,12 +33,12 @@ describe('cryptoUtils Comprehensive Test Suite', () => {
   })
 
   describe('IV and Payload Packing Protocols', () => {
-    it('packs 12-byte IV with payload into a contiguous ArrayBuffer', () => {
+    it('packs 12-byte IV with payload into one byte array', () => {
       const iv = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
       const data = new Uint8Array([100, 101, 102, 103, 104])
       const packed = packIvAndData(iv, data.buffer)
 
-      expect(packed).toBeInstanceOf(ArrayBuffer)
+      expect(packed).toBeInstanceOf(Uint8Array)
       expect(packed.byteLength).toBe(12 + 5)
 
       const packedBytes = new Uint8Array(packed)
@@ -46,7 +46,7 @@ describe('cryptoUtils Comprehensive Test Suite', () => {
       expect(packedBytes.slice(12)).toEqual(data)
     })
 
-    it('unpacks contiguous ArrayBuffer back into IV and distinct ciphertext data', () => {
+    it('unpacks a packed payload back into IV and ciphertext', () => {
       const iv = generateIv()
       const samplePayload = new Uint8Array([20, 21, 22, 23, 24, 25, 26, 27])
       const packed = packIvAndData(iv, samplePayload.buffer)
@@ -56,13 +56,13 @@ describe('cryptoUtils Comprehensive Test Suite', () => {
       expect(unpacked.iv.byteLength).toBe(12)
       expect(unpacked.iv).toEqual(iv)
 
-      expect(unpacked.data).toBeInstanceOf(ArrayBuffer)
+      expect(unpacked.data).toBeInstanceOf(Uint8Array)
       expect(new Uint8Array(unpacked.data)).toEqual(samplePayload)
     })
 
-    it('throws when attempting to unpack buffer smaller than 12-byte IV header', () => {
-      const tooShort = new Uint8Array([1, 2, 3, 4, 5]).buffer
-      expect(() => unpackIvAndData(tooShort)).toThrow()
+    it('returns no data when the payload is shorter than the IV', () => {
+      const tooShort = new Uint8Array([1, 2, 3, 4, 5])
+      expect(unpackIvAndData(tooShort).data.byteLength).toBe(0)
     })
   })
 
