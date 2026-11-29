@@ -40,10 +40,27 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.types import TypeDecorator
 
 # Base class for all models
 # All tables inherit from this
 Base = declarative_base()
+
+
+class UTCDateTime(TypeDecorator):
+    """Timestamps are stored in UTC. SQLite drops the zone, so restore it on read.
+
+    Without the zone the API sends a bare timestamp and the browser reads it as
+    local time.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
 
 def generate_uuid() -> str:
@@ -100,8 +117,8 @@ class User(Base):
     wrapped_private_key = Column(Text, nullable=False)
     
     # Timestamps
-    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    created_at = Column(UTCDateTime, default=utc_now, nullable=False)
+    updated_at = Column(UTCDateTime, default=utc_now, onupdate=utc_now, nullable=False)
     
     # Relationships
     # One user can own many files
@@ -166,8 +183,8 @@ class File(Base):
     size_bytes = Column(BigInteger, nullable=False)
     
     # Timestamps
-    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    created_at = Column(UTCDateTime, default=utc_now, nullable=False)
+    updated_at = Column(UTCDateTime, default=utc_now, onupdate=utc_now, nullable=False)
     
     # Relationships
     owner = relationship("User", back_populates="owned_files")
@@ -215,7 +232,7 @@ class Share(Base):
     wrapped_key_for_recipient = Column(Text, nullable=False)
     
     # Timestamp
-    shared_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    shared_at = Column(UTCDateTime, default=utc_now, nullable=False)
     
     # Relationships
     file = relationship("File", back_populates="shares")

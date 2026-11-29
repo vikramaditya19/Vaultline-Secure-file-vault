@@ -91,6 +91,8 @@ def test_authenticated_file_lifecycle():
         listed = client.get("/api/files", headers=headers)
         assert listed.status_code == 200
         assert listed.json()["files"][0]["id"] == file_id
+        # Timestamps must say they are UTC or the browser shifts them by the local offset.
+        assert listed.json()["files"][0]["createdAt"].endswith(("Z", "+00:00"))
         downloaded = client.get(f"/api/files/{file_id}/download", headers=headers)
         assert downloaded.content == b"encrypted bytes"
         assert downloaded.headers["x-wrapped-key"] == "d3JhcHBlZC1rZXk="
