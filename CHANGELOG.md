@@ -20,6 +20,10 @@ This changelog records meaningful product and security changes. Historical imple
 - Demo rebuilt as six plain steps. Key derivation and sharing, previously simulated, now run real cryptography.
 - Quieter dashboard, settings, sign-in and navigation.
 
+### Report
+
+- Project report rebuilt to the UCS503 end-semester format, with diagrams, screenshots and test records.
+
 ### Fixed
 
 - Upload wrapped the owner's file key with a public key fetched from the server, so a dishonest server could substitute its own.

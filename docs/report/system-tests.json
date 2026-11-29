@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-30",
+  "environment": "Local run on Windows: Vite development server, FastAPI with SQLite, built-in Chromium browser",
+  "cases": [
+    {"id": "ST-01", "title": "Register a new account", "steps": "Open Register, enter a new email and a strong password twice, submit.", "expected": "Account is created and the dashboard opens.", "actual": "Dashboard opened for both new accounts.", "status": "Pass"},
+    {"id": "ST-02", "title": "Reject a weak password", "steps": "Register with the password \"short\".", "expected": "A validation message is shown and nothing is sent.", "actual": "Showed \"Use at least 10 characters\".", "status": "Pass"},
+    {"id": "ST-03", "title": "Reject a duplicate email", "steps": "Register again with an existing email.", "expected": "An \"already exists\" message.", "actual": "Showed \"An account with this email already exists.\"", "status": "Pass"},
+    {"id": "ST-04", "title": "Reject a wrong password", "steps": "Sign in with a correct email and a wrong password.", "expected": "Sign-in is refused.", "actual": "Showed \"Incorrect email or password.\"", "status": "Pass"},
+    {"id": "ST-05", "title": "Sign in again", "steps": "Sign out, then sign in with the correct password.", "expected": "The vault unlocks.", "actual": "Dashboard opened.", "status": "Pass"},
+    {"id": "ST-06", "title": "Upload a file", "steps": "On Files, choose a text file.", "expected": "The file appears with its real name.", "actual": "quarterly-plan.txt was listed.", "status": "Pass"},
+    {"id": "ST-07", "title": "No plaintext on the server", "steps": "Search the upload folder and database for the file's text, name and type, and the passwords.", "expected": "None of them are found.", "actual": "None found; the proof is stored as an Argon2id hash.", "status": "Pass"},
+    {"id": "ST-08", "title": "Download own file", "steps": "Click Download.", "expected": "Original name and content.", "actual": "Name and content matched.", "status": "Pass"},
+    {"id": "ST-09", "title": "Share after checking the key", "steps": "Share to the second account and compare the fingerprint with its Settings page.", "expected": "Fingerprints match and the recipient is listed.", "actual": "Fingerprints matched; recipient listed.", "status": "Pass"},
+    {"id": "ST-10", "title": "Recipient downloads", "steps": "Sign in as the recipient, open Shared with me, download.", "expected": "Original name and content.", "actual": "Name and content matched.", "status": "Pass"},
+    {"id": "ST-11", "title": "Share with an unknown email", "steps": "Check the key for an email with no account.", "expected": "A \"not found\" message.", "actual": "Showed \"No user found with that email.\"", "status": "Pass"},
+    {"id": "ST-12", "title": "Share with yourself", "steps": "Enter your own email in the share window.", "expected": "Refused.", "actual": "Showed \"You already own this file.\"", "status": "Pass"},
+    {"id": "ST-13", "title": "Revoke and re-encrypt", "steps": "Revoke the recipient with re-encryption ticked, then download as owner and check as recipient.", "expected": "Ciphertext is replaced, the owner can open it, the recipient no longer sees it.", "actual": "Stored file replaced; owner download matched; file gone for the recipient.", "status": "Pass"},
+    {"id": "ST-14", "title": "Change password", "steps": "Change the password in Settings, sign out, try the old then the new password, download a file.", "expected": "Old refused, new accepted, file opens.", "actual": "Old refused, new accepted, content matched.", "status": "Pass"},
+    {"id": "ST-15", "title": "Activity log", "steps": "Open Activity.", "expected": "Sign-ins, the failed attempt, upload, share, revoke and password change are listed.", "actual": "All were listed.", "status": "Pass"},
+    {"id": "ST-16", "title": "Delete with confirmation", "steps": "Click Delete, read the prompt, confirm.", "expected": "The file stays until confirmed, then disappears.", "actual": "Behaved as expected.", "status": "Pass"},
+    {"id": "ST-17", "title": "Detect tampering", "steps": "In the demo, decrypt, then flip one bit and decrypt.", "expected": "First succeeds, second is rejected.", "actual": "Second attempt rejected with OperationError.", "status": "Pass"},
+    {"id": "ST-18", "title": "Reload locks the vault", "steps": "While signed in, reload the page.", "expected": "Keys are gone and sign-in is required.", "actual": "Redirected to the sign-in page.", "status": "Pass"},
+    {"id": "ST-19", "title": "Limit repeated attempts", "steps": "Request the salt for one email eleven times within a minute.", "expected": "The eleventh request is refused.", "actual": "HTTP 429, \"Try again in 60 seconds\".", "status": "Pass"}
+  ]
+}

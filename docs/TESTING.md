@@ -57,3 +57,4 @@ cd backend-integration; .\.venv\Scripts\python -m pytest tests -q
 1. Both suites pass.
 2. `npm audit` and `pip check` are clean.
 3. Run the live demo once from an empty database.
+4. Repeat the system tests in `docs/report/system-tests.json` if behaviour changed, then run `python scripts/build_project_report.py` (Windows with Microsoft Word).
