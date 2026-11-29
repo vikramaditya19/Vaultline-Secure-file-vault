@@ -21,8 +21,8 @@ PDF = ROOT / "output" / "pdf" / "Vaultline_EndSem_Report.pdf"
 DOCX = OUT / "Vaultline_EndSem_Report.docx"
 
 RESULTS = {
-    "date": date(2026, 11, 29),
-    "frontend_tests": "19 passed in 8 files",
+    "date": date(2026, 11, 30),
+    "frontend_tests": "58 passed in 12 files",
     "backend_tests": "15 passed",
     "build": "passed, 168 modules",
     "audit": "0 vulnerabilities",
@@ -828,6 +828,7 @@ def build_document(word, figures):
         ["Re-encryption", "Remaining readers decrypt; old key fails; incomplete requests rejected"],
         ["Activity", "Events visible only to the people involved"],
         ["Compatibility", "Multipart uploads; password hashes from the previous library"],
+        ["Utilities", "Random salts and IVs, encoding, formatting, input validation"],
     ], [1.6, 4.8])
     r.p("Not covered: automated browser tests, PostgreSQL and load testing.")
 
