@@ -869,9 +869,10 @@ export function ProductDemoPage() {
                       <IconKey />
                       <span>Wrapped DEK (384 B)</span>
                     </div>
-                    <span className="channel-desc">
-                      FastAPI Blind Relay: <code>POST /api/sharing/share</code>
-                    </span>
+                    <div className="channel-desc">
+                      <span className="channel-relay-label">FastAPI Blind Relay:</span>
+                      <code>POST /api/sharing/share</code>
+                    </div>
                   </div>
 
                   <div className="actor-node recipient">

@@ -400,6 +400,24 @@
   justify-content: flex-end;
 }
 
+@media (max-width: 640px) {
+  .modal {
+    width: 95%;
+    max-height: 94vh;
+  }
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: var(--space-4);
+  }
+  .modal-footer {
+    flex-direction: column-reverse;
+  }
+  .modal-footer button {
+    width: 100%;
+  }
+}
+
 /* ============================================================================
    DROPDOWNS & MENUS - Quiet surfaces
    ============================================================================ */
