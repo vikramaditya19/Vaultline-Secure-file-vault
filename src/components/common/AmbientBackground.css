@@ -65,12 +65,13 @@
 .particle {
   position: absolute;
   font-family: var(--font-mono, monospace);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--accent-primary-dark, #b9604d);
-  opacity: 0.2;
+  opacity: 0.12;
   letter-spacing: 0.1em;
   user-select: none;
+  pointer-events: none;
   animation: particleFloat 18s linear infinite;
 }
 

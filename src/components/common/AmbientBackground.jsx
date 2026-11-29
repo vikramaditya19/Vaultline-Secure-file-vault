@@ -9,13 +9,13 @@ export function AmbientBackground() {
       <div className="ambient-grid-mesh" />
       <div className="ambient-particles">
         <span className="particle p1">⚿</span>
-        <span className="particle p2">AES-256</span>
+        <span className="particle p2">🔒</span>
         <span className="particle p3">⊕</span>
-        <span className="particle p4">HKDF</span>
-        <span className="particle p5">RSA-3072</span>
-        <span className="particle p6">⌘</span>
-        <span className="particle p7">GCM</span>
-        <span className="particle p8">✧</span>
+        <span className="particle p4">⎋</span>
+        <span className="particle p5">⌘</span>
+        <span className="particle p6">✧</span>
+        <span className="particle p7">◇</span>
+        <span className="particle p8">⬡</span>
       </div>
     </div>
   )

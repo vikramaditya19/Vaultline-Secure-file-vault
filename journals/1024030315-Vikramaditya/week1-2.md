@@ -1,4 +1,10 @@
-# Vaultline Frontend — Build & Troubleshooting Log
+# Vaultline Frontend & Client Cryptography — Build & Troubleshooting Log
+
+**Contributor:** Vikramaditya  
+**Roll / Registration Number:** `1024030315`  
+**Primary Focus:** Frontend Core Architecture, React Component Tree, Web Crypto API Envelope Encryption, Client Key Lifecycle, Mock Service Abstraction
+
+---
 
 ## Session Overview
 
@@ -35,6 +41,25 @@ page or component.
 > content is ever touched again. See `src/crypto/fileCrypto.js` —
 > `generateFileKey()`, `wrapFileKey()`, `unwrapFileKey()`.
 
+```text
+Envelope Encryption & Zero-Re-encryption Sharing:
+
+  [ Plaintext File ]
+          │
+          ▼ (AES-256-GCM with fresh 12-byte IV)
+  [ Encrypted Ciphertext ] ──► Uploaded directly to Backend Storage (Opaque)
+          ▲
+          │
+  [ Random DEK (AES-256) ]
+     │               │
+     ▼ (RSA-OAEP)    ▼ (RSA-OAEP)
+  Owner PubKey     Recipient PubKey
+     │               │
+     ▼               ▼
+  [ Wrapped DEK 1 ] [ Wrapped DEK 2 ]
+  (Stored in DB)    (Sent on Share)
+```
+
 ---
 
 ### 2. Sending the password to the backend would let it decrypt files
@@ -55,6 +80,26 @@ page or component.
 > **HKDF** into two independent values — `authProof` (sent to the backend, bcrypt'd there,
 > used only to verify login) and `wrapKey` (never leaves the browser, used only to
 > encrypt/decrypt the local private key). See `src/crypto/passwordAuth.js`.
+
+```text
+Cryptographic Subkey Derivation & Privilege Boundary:
+
+                 [ User Password ] + [ Salt (16 bytes) ]
+                                    │
+                                    ▼ (PBKDF2-HMAC-SHA256, 600,000 iterations)
+                     [ Master Derived Key (MDK, 32 bytes) ]
+                                    │
+            ┌───────────────────────┴───────────────────────┐
+            ▼ (HKDF-Expand, info: "auth")                   ▼ (HKDF-Expand, info: "wrap")
+      [ authProof (32 bytes) ]                      [ wrapKey (AES-KW, 32 bytes) ]
+            │                                               │
+            ▼ (Base64)                                      ▼
+    Sent to Backend API                             Kept in volatile JS memory only
+   (Hashed with Argon2id)                          (Used to unwrap RSA Private Key)
+            │                                               │
+    [ Backend Storage ]                            [ Decrypted Private Key in RAM ]
+ (Cannot reverse to wrapKey!)                       (Zero server access possible!)
+```
 
 ---
 
@@ -118,6 +163,28 @@ npm run build
 > [!NOTE]
 > **Takeaway for the team:** commit early and often to the actual GitHub repo (like this
 > journal is doing) rather than relying on any single environment to hold the only copy.
+
+---
+
+### 6. Service abstraction layer & mock backend decoupling
+
+**Problem:**
+- Developing the React frontend in parallel with backend endpoints meant pages could
+  easily become tightly coupled to in-memory fixtures or mock implementations.
+- If mock logic leaked into components (`LoginPage.jsx`, `FilesPage.jsx`, etc.), swapping
+  to the real FastAPI endpoints would require modifying dozens of React files and risking
+  subtle regressions.
+
+**Root cause:**
+- Direct coupling between UI presentation components and data-fetching transports.
+
+> [!TIP]
+> **Solution:** Engineered a strict 3-tier service abstraction layer:
+> 1. **Pages & Hooks (`useFiles`, `useAuth`)**: Only consume clean domain service functions (`fileService.uploadFile()`, `authService.login()`).
+> 2. **Service Facades (`src/services/`)**: Uniform interface delegating either to `mock/` or `apiClient.js` based on environment configuration (`VITE_USE_MOCK`).
+> 3. **Crypto Pipeline (`src/crypto/`)**: Standalone, framework-agnostic Web Crypto implementation that executes client-side before any network payload is constructed.
+>
+> Result: The entire backend integration swapped from mock to FastAPI without changing a single line in any page or UI component.
 
 ---
 

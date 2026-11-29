@@ -82,7 +82,7 @@ The server delivers the web app, so a server that serves altered JavaScript can 
 | Name | Roll number | Focus |
 |---|---|---|
 | Ishjaap Singh | 1024030327 | Integration, authentication, interface, demo, tests, documentation |
-| Vikramaditya | 1024030315 | Frontend core and browser-side encryption |
+| Vikramaditya | 1024030315 | Frontend core, browser-side encryption, frontend specifications and tests |
 | Sukhansh Mittal | 1024030318 | Backend foundation, database models and migrations |
 
 Journals: [combined](journals/COMBINED_TEAM_JOURNAL.md).

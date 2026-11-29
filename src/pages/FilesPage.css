@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
-  max-width: 1200px;
+  max-width: var(--content-max-width, 1600px);
   width: 100%;
 }
 
@@ -22,4 +22,29 @@
 .files-page__actions {
   display: flex;
   gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .files-page {
+    gap: var(--space-5);
+  }
+
+  .files-page__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .files-page__title {
+    font-size: 1.6rem;
+  }
+
+  .files-page__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .files-page__actions button {
+    width: 100%;
+  }
 }

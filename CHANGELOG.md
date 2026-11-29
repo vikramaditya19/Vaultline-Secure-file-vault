@@ -36,6 +36,27 @@ This changelog records meaningful product and security changes. Historical imple
 - Documentation rewritten and consolidated.
 - Removed mock services, unused database scripts and old changelog tooling.
 
+## 2026-09-15 — Client cryptographic specifications and comprehensive testbench suite
+
+### Added
+
+- Complete client-side zero-knowledge security model and browser threat matrix (`journals/1024030315-Vikramaditya/CLIENT_SECURITY_MODEL.md`).
+- Frontend architecture and React component hierarchy specification (`docs/FRONTEND_ARCHITECTURE.md`).
+- Web Crypto API envelope encryption specification (`docs/CLIENT_CRYPTO_SPEC.md`).
+- Frontend developer guide with mock-to-live API switching (`docs/FRONTEND_DEVELOPER_GUIDE.md`).
+- Expanded Web Crypto unit test suite with AES-256-GCM file encryption and multi-user sharing vectors (`src/crypto/crypto.test.js`).
+- Unit test suites for formatting and validation utility modules (`src/utils/formatters.test.js`, `src/utils/validators.test.js`).
+- Vikramaditya's week 3-4 engineering journal (`journals/1024030315-Vikramaditya/week3-4.md`) and testbench verification log (`journals/1024030315-Vikramaditya/CRYPTO_TESTBENCH_LOG.md`).
+- Full NIST CAVP AES-256-GCM and RFC 8017 RSA-OAEP cryptographic test vector datasets (`src/crypto/vectors/nistCavpGcmDataset.js`, `src/crypto/vectors/rsaOaepVectors.js`).
+- Complete component and hook unit test suites (`src/components/files/`, `src/components/layout/`, `src/hooks/`).
+- Frontend performance and heap memory lifecycle audit (`journals/1024030315-Vikramaditya/FRONTEND_PERFORMANCE_AUDIT.md`).
+- Comprehensive client-server API contract and fault mapping specification (`docs/FRONTEND_API_CONTRACT.md`).
+
+### Verified
+
+- Zero-knowledge client invariants: ephemeral in-memory private key lifecycle, zero plaintext transmission, AEAD bit-flip tamper rejection.
+- Clean production build with Vite (`npm run build`).
+
 ## 2026-09-14 — Release candidate documentation and quality pass
 
 ### Added

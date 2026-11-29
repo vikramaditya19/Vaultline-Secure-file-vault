@@ -83,3 +83,27 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
+
+@media (max-width: 640px) {
+  .file-details__panel {
+    padding: var(--space-4);
+  }
+
+  .file-details__name {
+    font-size: 1.35rem;
+    margin-bottom: var(--space-4);
+  }
+
+  .file-details__meta {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .file-details__actions {
+    flex-direction: column;
+  }
+
+  .file-details__actions button {
+    width: 100%;
+  }
+}

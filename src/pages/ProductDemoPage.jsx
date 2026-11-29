@@ -427,18 +427,20 @@ export function ProductDemoPage() {
       <main className="demo-main" ref={demoMainRef}>
         {/* TOP STATUS BAR */}
         <header className="demo-topbar">
-          <div className="status-indicator">
-            <span className="demo-live">
-              <i className={decryptState === 'corrupted' ? 'danger' : ''} />
-              ORACLE RED BULL TELEMETRY VAULT
-            </span>
-            <span className="status-pill">{liveStatusBadge}</span>
-          </div>
-          <div className="demo-profile">
-            <span className="demo-env-badge">W3C Web Crypto API</span>
-            <div className="profile-chip">
-              <span>max.verstappen@redbullracing.f1</span>
-              <b title="Max Verstappen #1">MV 1</b>
+          <div className="demo-topbar__inner">
+            <div className="status-indicator">
+              <span className="demo-live">
+                <i className={decryptState === 'corrupted' ? 'danger' : ''} />
+                ORACLE RED BULL TELEMETRY VAULT
+              </span>
+              <span className="status-pill">{liveStatusBadge}</span>
+            </div>
+            <div className="demo-profile">
+              <span className="demo-env-badge">W3C Web Crypto API</span>
+              <div className="profile-chip">
+                <span>max.verstappen@redbullracing.f1</span>
+                <b title="Max Verstappen #1">MV 1</b>
+              </div>
             </div>
           </div>
         </header>
@@ -869,9 +871,10 @@ export function ProductDemoPage() {
                       <IconKey />
                       <span>Wrapped DEK (384 B)</span>
                     </div>
-                    <span className="channel-desc">
-                      FastAPI Blind Relay: <code>POST /api/sharing/share</code>
-                    </span>
+                    <div className="channel-desc">
+                      <span className="channel-relay-label">FastAPI Blind Relay:</span>
+                      <code>POST /api/sharing/share</code>
+                    </div>
                   </div>
 
                   <div className="actor-node recipient">
@@ -1160,34 +1163,36 @@ export function ProductDemoPage() {
 
         {/* BOTTOM CONTROLLER */}
         <footer className="demo-controls">
-          <div className="chapter-pips">
-            {DEMO_CHAPTERS.map((c, idx) => (
-              <button
-                key={c.id}
-                aria-label={`Go to ${c.label}`}
-                className={chapterIndex === idx ? 'active' : ''}
-                onClick={() => setChapterIndex(idx)}
-              >
-                <span>{String(idx + 1).padStart(2, '0')}</span>
-              </button>
-            ))}
-          </div>
+          <div className="demo-controls__inner">
+            <div className="chapter-pips">
+              {DEMO_CHAPTERS.map((c, idx) => (
+                <button
+                  key={c.id}
+                  aria-label={`Go to ${c.label}`}
+                  className={chapterIndex === idx ? 'active' : ''}
+                  onClick={() => setChapterIndex(idx)}
+                >
+                  <span>{String(idx + 1).padStart(2, '0')}</span>
+                </button>
+              ))}
+            </div>
 
-          <div className="nav-action-wrap">
-            {chapterIndex > 0 && (
-              <Button variant="secondary" onClick={() => setChapterIndex(c => c - 1)}>
-                ← Previous
-              </Button>
-            )}
-            {chapterIndex < DEMO_CHAPTERS.length - 1 ? (
-              <Button onClick={() => setChapterIndex(c => c + 1)}>
-                Next: {DEMO_CHAPTERS[chapterIndex + 1].label} →
-              </Button>
-            ) : (
-              <Button onClick={() => navigate('/register')}>
-                Launch Real Production Vault →
-              </Button>
-            )}
+            <div className="nav-action-wrap">
+              {chapterIndex > 0 && (
+                <Button variant="secondary" onClick={() => setChapterIndex(c => c - 1)}>
+                  ← Previous
+                </Button>
+              )}
+              {chapterIndex < DEMO_CHAPTERS.length - 1 ? (
+                <Button onClick={() => setChapterIndex(c => c + 1)}>
+                  Next: {DEMO_CHAPTERS[chapterIndex + 1].label} →
+                </Button>
+              ) : (
+                <Button onClick={() => navigate('/register')}>
+                  Launch Real Production Vault →
+                </Button>
+              )}
+            </div>
           </div>
         </footer>
       </main>
