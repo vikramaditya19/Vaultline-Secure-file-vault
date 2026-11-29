@@ -17,3 +17,13 @@ uploads/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+
+# Local tool settings
+.claude/
+
+# Report build intermediates (the final PDF is tracked)
+output/docx/
+output/figures/
+output/qa/
+output/rendered/
