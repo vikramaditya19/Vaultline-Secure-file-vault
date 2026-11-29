@@ -35,7 +35,7 @@ def find_user(db: Session, email: str) -> User | None:
 def session_response(user: User) -> SessionResponse:
     return SessionResponse(
         user=UserPublic(id=user.id, email=user.email),
-        token=create_access_token({"user_id": user.id, "email": user.email}),
+        token=create_access_token(user),
         wrappedPrivateKeyB64=user.wrapped_private_key,
         salt=user.salt,
     )
@@ -96,11 +96,5 @@ def lookup_public_key(
 
 
 @router.get("/me", response_model=UserPublic)
-def current_user_profile(
-    current_user: TokenData = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    user = db.get(User, current_user.user_id)
-    if not user:
-        raise HTTPException(status_code=401, detail="User no longer exists.")
-    return UserPublic(id=user.id, email=user.email)
+def current_user_profile(current_user: TokenData = Depends(get_current_user)):
+    return UserPublic(id=current_user.user_id, email=current_user.email)

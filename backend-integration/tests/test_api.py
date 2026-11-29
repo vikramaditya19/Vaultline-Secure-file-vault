@@ -11,9 +11,9 @@ os.environ["SECRET_KEY"] = "test-only-secret"
 os.environ["UPLOAD_DIR"] = str(TEST_UPLOADS)
 
 from app.config import Settings
-from app.database import engine
+from app.database import SessionLocal, engine
 from app.main import app
-from app.models import Base
+from app.models import Base, User
 from app.rate_limit import SlidingWindowLimiter, limiter
 from app.utils.auth_utils import verify_auth_proof
 from fastapi.testclient import TestClient
@@ -166,3 +166,20 @@ def test_rate_limit_window_slides():
     assert window.hit("k", 2, 60) == 60
     now[0] = 61.0
     assert window.hit("k", 2, 60) == 0
+
+
+def test_tokens_die_with_the_credential_or_the_account():
+    with TestClient(app) as client:
+        auth = client.post("/api/auth/register", json=register_payload()).json()
+        headers = {"Authorization": f"Bearer {auth['token']}"}
+        assert client.get("/api/files", headers=headers).status_code == 200
+
+        with SessionLocal() as db:
+            db.get(User, auth["user"]["id"]).hashed_auth_proof = "replaced"
+            db.commit()
+        assert client.get("/api/files", headers=headers).status_code == 401
+
+        with SessionLocal() as db:
+            db.delete(db.get(User, auth["user"]["id"]))
+            db.commit()
+        assert client.get("/api/files", headers=headers).status_code == 401
