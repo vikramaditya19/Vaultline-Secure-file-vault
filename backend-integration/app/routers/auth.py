@@ -1,10 +1,11 @@
 """Registration, login and public-key lookup."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
+from app.rate_limit import enforce_auth_limit
 from app.schemas.auth import (
     FetchSaltRequest,
     FetchSaltResponse,
@@ -41,7 +42,8 @@ def session_response(user: User) -> SessionResponse:
 
 
 @router.post("/register", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
-def register_user(body: RegisterRequest, db: Session = Depends(get_db)):
+def register_user(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_limit(request, "register", body.email)
     if find_user(db, body.email):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
     # The salt must be stored exactly as sent. Replacing it breaks every later login.
@@ -58,7 +60,8 @@ def register_user(body: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/fetch-salt", response_model=FetchSaltResponse)
-def fetch_salt(body: FetchSaltRequest, db: Session = Depends(get_db)):
+def fetch_salt(body: FetchSaltRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_limit(request, "fetch-salt", body.email)
     user = find_user(db, body.email)
     if not user:
         raise HTTPException(status_code=404, detail="No account found for this email.")
@@ -66,7 +69,8 @@ def fetch_salt(body: FetchSaltRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=SessionResponse)
-def login_user(body: LoginRequest, db: Session = Depends(get_db)):
+def login_user(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_limit(request, "login", body.email)
     user = find_user(db, body.email)
     if not user or not verify_auth_proof(body.authProofB64, user.hashed_auth_proof):
         raise HTTPException(status_code=401, detail="Incorrect email or password.")

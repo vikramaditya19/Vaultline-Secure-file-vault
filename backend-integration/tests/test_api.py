@@ -14,6 +14,7 @@ from app.config import Settings
 from app.database import engine
 from app.main import app
 from app.models import Base
+from app.rate_limit import SlidingWindowLimiter, limiter
 from app.utils.auth_utils import verify_auth_proof
 from fastapi.testclient import TestClient
 
@@ -29,6 +30,7 @@ def register_payload(email="owner@example.com"):
 
 
 def setup_function():
+    limiter.reset()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
@@ -142,3 +144,25 @@ def test_hashes_written_by_the_previous_library_still_verify():
     assert verify_auth_proof("sample-proof-for-compat-test", stored)
     assert not verify_auth_proof("a-different-proof", stored)
     assert not verify_auth_proof("sample-proof-for-compat-test", "not-a-hash")
+
+
+def test_repeated_login_attempts_are_rate_limited():
+    with TestClient(app) as client:
+        client.post("/api/auth/register", json=register_payload())
+        guess = {"email": "owner@example.com", "authProofB64": "d3JvbmctcHJvb2Yt" * 8}
+        statuses = [client.post("/api/auth/login", json=guess).status_code for _ in range(10)]
+        assert statuses == [401] * 10
+        blocked = client.post("/api/auth/login", json=guess)
+        assert blocked.status_code == 429
+        assert int(blocked.headers["retry-after"]) > 0
+        # Changing the letter case does not buy more attempts.
+        assert client.post("/api/auth/login", json={**guess, "email": "OWNER@example.com"}).status_code == 429
+
+
+def test_rate_limit_window_slides():
+    now = [0.0]
+    window = SlidingWindowLimiter(clock=lambda: now[0])
+    assert [window.hit("k", 2, 60) for _ in range(2)] == [0, 0]
+    assert window.hit("k", 2, 60) == 60
+    now[0] = 61.0
+    assert window.hit("k", 2, 60) == 0

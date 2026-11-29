@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     UPLOAD_DIR: Path = BASE_DIR / "uploads"
     MAX_FILE_SIZE: int = 100 * 1024 * 1024
 
+    # Attempts allowed per window on register, salt lookup and login.
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
+    AUTH_RATE_LIMIT: int = 10
+    AUTH_RATE_LIMIT_PER_ADDRESS: int = 60
+
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://localhost:3000",
