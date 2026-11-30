@@ -15,7 +15,7 @@ Weeks 1 to 7 below record the mid-semester build as it stood then. Later changes
 ## Weekly Engineering Logs (Sprint Retrospective)
 
 ### Week 1 — Trust Boundary, Envelope Encryption & Frontend Scaffold
-**Primary Contributors:** Vikramaditya (`1024030315`), Ishjaap Singh (`1024030327`)
+**Primary Contributors:** Vikramaditya (`1024030315`)
 
 - **Objective:** Establish the foundational zero-knowledge contract and prevent sensitive plaintext from touching the backend or network transport.
 - **Problems Encountered:**
@@ -32,7 +32,7 @@ Weeks 1 to 7 below record the mid-semester build as it stood then. Later changes
 ---
 
 ### Week 2 — Backend Scaffold, Python 3.14 Triage & API Contracts
-**Primary Contributors:** Sukhansh Mittal (`1024030318`), Ishjaap Singh (`1024030327`)
+**Primary Contributors:** Sukhansh Mittal (`1024030318`)
 
 - **Objective:** Stand up the FastAPI backend, establish SQLAlchemy ORM models, configure PostgreSQL database connectivity, and map endpoints to frontend services.
 - **Problems Encountered:**
@@ -51,7 +51,7 @@ Weeks 1 to 7 below record the mid-semester build as it stood then. Later changes
 ---
 
 ### Week 3 — The Salt Regeneration Bug & Authentication Incident
-**Primary Contributors:** Ishjaap Singh (`1024030327`), Sukhansh Mittal (`1024030318`)
+**Primary Contributors:** Sukhansh Mittal (`1024030318`)
 
 - **Objective:** Transition from temporary in-memory auth to persistent database authentication, and solve the critical defect where users could register but could never log back in.
 - **Root Cause Analysis (The Salt Replacement Incident):**
